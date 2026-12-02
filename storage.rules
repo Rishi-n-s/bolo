@@ -1,0 +1,34 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Cross-service check: verify user is one of the 2 accepted members of /rooms/{roomId}
+    function isRoomMember(roomId) {
+      return request.auth != null
+        && request.auth.uid in firestore.get(/databases/(default)/documents/rooms/$(roomId)).data.participants;
+    }
+
+    function isValidMediaUpload() {
+      return request.resource != null
+        && request.resource.size < 50 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType.matches('video/.*') ||
+          request.resource.contentType.matches('audio/.*')
+        );
+    }
+
+    // Only the 2 room members can read media; users can only upload into their own UID folder
+    match /rooms/{roomId}/{senderUid}/{fileName} {
+      allow read: if isRoomMember(roomId);
+      allow create, update: if isRoomMember(roomId)
+        && request.auth.uid == senderUid
+        && isValidMediaUpload();
+      allow delete: if isRoomMember(roomId);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,233 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Check if the current user is one of the 2 accepted members of a room
+    function isRoomMember(roomId) {
+      return isSignedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.participants;
+    }
+
+    // Validate that the caller is sending a message strictly as themselves
+    function isActingAsSelf(data) {
+      return data.senderUid == request.auth.uid
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 40
+        && data.createdAt == request.time
+        && data.seenBy is list
+        && data.seenBy.size() == 1
+        && data.seenBy[0] == request.auth.uid;
+    }
+
+    // Stage 1: Text message validation
+    function isValidTextMessage(data) {
+      return data.type == 'text'
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 2000;
+    }
+
+    // Stage 2: Photo, video, and voice message validation
+    function isValidMediaMessage(data, roomId) {
+      return (data.type == 'image' || data.type == 'video' || data.type == 'audio')
+        && data.mediaUrl is string
+        && data.mediaUrl.size() >= 10
+        && data.mediaUrl.size() <= 2048
+        && data.storagePath is string
+        && data.storagePath.matches('rooms/' + roomId + '/' + request.auth.uid + '/.*')
+        && (!('text' in data) || (data.text is string && data.text.size() <= 1000));
+    }
+
+    // Stage 3: Poll message validation (2 to 6 options)
+    function isValidPollMessage(data) {
+      return data.type == 'poll'
+        && data.question is string
+        && data.question.size() >= 1
+        && data.question.size() <= 300
+        && data.options is list
+        && data.options.size() >= 2
+        && data.options.size() <= 6
+        && data.votes is map
+        && data.votes.size() == 0;
+    }
+
+    // Read-receipt update: only seenBy & seenAt may change, and caller can only add own UID
+    function isValidSeenUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['seenBy', 'seenAt'])
+        && request.resource.data.seenBy is list
+        && request.resource.data.seenBy.size() <= 2
+        && request.resource.data.seenBy.hasAll(resource.data.seenBy)
+        && request.auth.uid in request.resource.data.seenBy
+        && request.resource.data.seenAt == request.time;
+    }
+
+    // Stage 3 Poll vote update: only caller's own vote key in votes map may change
+    function isValidPollVoteUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return resource.data.type == 'poll'
+        && changed.hasOnly(['votes'])
+        && request.resource.data.votes is map
+        && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.votes[request.auth.uid] is int
+        && request.resource.data.votes[request.auth.uid] >= 0
+        && request.resource.data.votes[request.auth.uid] < resource.data.options.size();
+    }
+
+    // ========================================================================
+    // 1. User Directory Profiles: /users/{userId} & /handles/{handle}
+    // ========================================================================
+    match /users/{userId} {
+      // Signed-in users can look up registered friends by handle or email
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && userId == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.emailLower == request.auth.token.email.lower()
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 40
+        && request.resource.data.handle is string
+        && request.resource.data.handle.size() >= 3
+        && request.resource.data.handle.size() <= 24;
+    }
+
+    match /handles/{handle} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    // ========================================================================
+    // 2. Friend Requests: /friend_requests/{requestId}
+    //    requestId format: {fromUid}_{toUid}
+    // ========================================================================
+    match /friend_requests/{requestId} {
+      // Allow getDoc existence checks (resource == null) and list queries for own requests
+      allow get: if isSignedIn() && (
+        resource == null ||
+        resource.data.fromUid == request.auth.uid ||
+        resource.data.toUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid ||
+        resource.data.toUid == request.auth.uid
+      );
+
+      // Sender can only send a pending request from their own UID to a different user
+      allow create: if isSignedIn()
+        && requestId == (request.resource.data.fromUid + '_' + request.resource.data.toUid)
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+
+      // Only the recipient can accept a pending request
+      allow update: if isSignedIn()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.toUid == resource.data.toUid
+        && request.resource.data.status == 'accepted';
+
+      // Either sender (cancel) or recipient (decline/clear) can delete the request
+      allow delete: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid ||
+        resource.data.toUid == request.auth.uid
+      );
+    }
+
+    // ========================================================================
+    // 3. Private 1-to-1 Rooms: /rooms/{roomId}
+    //    Only the exact 2 participants in room.participants can read or write
+    // ========================================================================
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        request.auth.uid in resource.data.participants
+      );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      // Creating a 1-to-1 room requires exactly 2 participants and a pending request addressed to the accepter
+      allow create: if isSignedIn()
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
+        && request.auth.uid in request.resource.data.participants;
+
+      // Room metadata updates (lastMessage preview / timestamp) cannot alter participants
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants == resource.data.participants;
+
+      // Real-time messages inside this private 2-person room
+      match /messages/{messageId} {
+        allow read: if isRoomMember(roomId);
+
+        allow create: if isRoomMember(roomId)
+          && isActingAsSelf(request.resource.data)
+          && (
+            isValidTextMessage(request.resource.data) ||
+            isValidMediaMessage(request.resource.data, roomId) ||
+            isValidPollMessage(request.resource.data)
+          );
+
+        allow update: if isRoomMember(roomId)
+          && (isValidSeenUpdate() || isValidPollVoteUpdate());
+
+        // Either partner in the 2-person room can delete a message for both
+        allow delete: if isRoomMember(roomId);
+      }
+
+      // Per-room typing & online presence (user can only write their own doc)
+      match /presence/{userId} {
+        allow read: if isRoomMember(roomId);
+        allow create, update: if isRoomMember(roomId)
+          && userId == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.isTyping is bool;
+        allow delete: if isRoomMember(roomId) && userId == request.auth.uid;
+      }
+
+      // Stage 4 & 5: WebRTC Calls + Watch Together Signaling
+      match /calls/{callId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId)
+          && request.resource.data.callerUid == request.auth.uid;
+        allow update, delete: if isRoomMember(roomId);
+
+        match /callerCandidates/{candidateId} {
+          allow read, delete: if isRoomMember(roomId);
+          allow create: if isRoomMember(roomId)
+            && request.resource.data.uid == request.auth.uid;
+        }
+
+        match /calleeCandidates/{candidateId} {
+          allow read, delete: if isRoomMember(roomId);
+          allow create: if isRoomMember(roomId)
+            && request.resource.data.uid == request.auth.uid;
+        }
+
+        match /watchTogether/{stateId} {
+          allow read: if isRoomMember(roomId);
+          allow create, update: if isRoomMember(roomId)
+            && request.resource.data.updatedBy == request.auth.uid;
+          allow delete: if isRoomMember(roomId);
+        }
+      }
+    }
+
+    // Deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

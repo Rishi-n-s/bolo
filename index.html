@@ -771,6 +771,33 @@
         </button>
       </div>
     </div>
+
+    <!-- Non-blocking Tilt Phone Sign while calling in portrait -->
+    <button type="button" id="call-tilt-banner" class="call-tilt-banner hidden" title="Rotate phone to landscape">
+      <svg class="tilt-phone-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="7" y="2" width="10" height="20" rx="2"></rect>
+        <path d="M12 18h.01"></path>
+      </svg>
+      <span>Tilt phone sideways for landscape view</span>
+    </button>
+
+    <!-- Landscape-Only Blocker for Watch Together in Portrait -->
+    <div id="rotate-landscape-overlay" class="rotate-landscape-overlay hidden" role="alert">
+      <div class="rotate-card">
+        <div class="rotate-phone-anim" aria-hidden="true">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+          </svg>
+        </div>
+        <h3>Tilt your phone to Landscape</h3>
+        <p>Watch Together works in landscape mode so you can see each other and the shared screen side-by-side.</p>
+        <div class="rotate-actions">
+          <button type="button" id="rotate-lock-btn" class="send-btn">Switch to Landscape</button>
+          <button type="button" id="rotate-exit-wt-btn" class="ghost-btn">Exit Theater</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ==================================================================== -->

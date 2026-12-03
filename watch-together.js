@@ -105,6 +105,13 @@ export class WatchTogetherController {
     this.startLocalBtn = document.getElementById("wt-start-local-btn");
 
     // In-Call Theater Stage
+    this.callOverlay = document.getElementById("call-overlay");
+    this.callMediaStage = document.getElementById("call-media-stage");
+    this.callTiltBanner = document.getElementById("call-tilt-banner");
+    this.rotateLandscapeOverlay = document.getElementById("rotate-landscape-overlay");
+    this.rotateLockBtn = document.getElementById("rotate-lock-btn");
+    this.rotateExitWtBtn = document.getElementById("rotate-exit-wt-btn");
+
     this.theaterStage = document.getElementById("watch-theater-stage");
     this.theaterTitle = document.getElementById("wt-stage-title");
     this.theaterSyncBadge = document.getElementById("wt-sync-status");
@@ -161,6 +168,25 @@ export class WatchTogetherController {
     this.startLocalBtn.addEventListener("click", () => this.launchLocalVideoSession());
 
     this.exitTheaterBtn.addEventListener("click", () => this.exitTheater(true));
+
+    if (this.callTiltBanner) {
+      this.callTiltBanner.addEventListener("click", () => this.tryLockLandscape());
+    }
+    if (this.rotateLockBtn) {
+      this.rotateLockBtn.addEventListener("click", () => this.tryLockLandscape());
+    }
+    if (this.rotateExitWtBtn) {
+      this.rotateExitWtBtn.addEventListener("click", () => this.exitTheater(true));
+    }
+
+    window.addEventListener("resize", () => this.updateOrientationUI());
+    window.addEventListener("orientationchange", () => this.updateOrientationUI());
+    if (this.callOverlay && typeof MutationObserver !== "undefined") {
+      new MutationObserver(() => this.updateOrientationUI()).observe(this.callOverlay, {
+        attributes: true,
+        attributeFilter: ["class"]
+      });
+    }
 
     // Local HTML5 Video Sync Controls
     this.localPlayBtn.addEventListener("click", () => {
@@ -641,8 +667,49 @@ export class WatchTogetherController {
   }
 
   // ==========================================================================
-  // 4. THEATER STAGE LIFECYCLE
+  // 4. THEATER STAGE LIFECYCLE & LANDSCAPE ORIENTATION
   // ==========================================================================
+  async tryLockLandscape() {
+    try {
+      if (this.callOverlay && !document.fullscreenElement && this.callOverlay.requestFullscreen) {
+        await this.callOverlay.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen may be blocked outside user gesture
+    }
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        await screen.orientation.lock("landscape");
+      }
+    } catch {
+      // Orientation lock not supported on all browsers (e.g., iOS Safari)
+    }
+    this.updateOrientationUI();
+  }
+
+  updateOrientationUI() {
+    if (!this.callOverlay) return;
+    const callVisible = !this.callOverlay.classList.contains("hidden");
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const isCompactViewport = Math.min(window.innerWidth, window.innerHeight) < 900;
+
+    if (!callVisible) {
+      if (this.callTiltBanner) this.callTiltBanner.classList.add("hidden");
+      if (this.rotateLandscapeOverlay) this.rotateLandscapeOverlay.classList.add("hidden");
+      return;
+    }
+
+    if (this.theaterOpen && isPortrait) {
+      if (this.rotateLandscapeOverlay) this.rotateLandscapeOverlay.classList.remove("hidden");
+      if (this.callTiltBanner) this.callTiltBanner.classList.add("hidden");
+    } else {
+      if (this.rotateLandscapeOverlay) this.rotateLandscapeOverlay.classList.add("hidden");
+      if (this.callTiltBanner) {
+        this.callTiltBanner.classList.toggle("hidden", !(isPortrait && isCompactViewport && !this.theaterOpen));
+      }
+    }
+  }
+
   openTheaterUI(mode, title) {
     this.theaterOpen = true;
     this.mode = mode;
@@ -653,13 +720,25 @@ export class WatchTogetherController {
     this.localWrap.classList.toggle("hidden", mode !== "local");
     this.localControlsBar.classList.toggle("hidden", mode !== "local");
 
+    if (this.callMediaStage) this.callMediaStage.classList.add("wt-active");
     this.theaterStage.classList.remove("hidden");
+    this.tryLockLandscape();
+    this.updateOrientationUI();
   }
 
   async exitTheater(notifyPartner) {
     const wasOpen = this.theaterOpen;
     this.theaterOpen = false;
     this.theaterStage.classList.add("hidden");
+    if (this.callMediaStage) this.callMediaStage.classList.remove("wt-active");
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") {
+        screen.orientation.unlock();
+      }
+    } catch {
+      // Ignore
+    }
+    this.updateOrientationUI();
 
     if (this.ytPlayer && typeof this.ytPlayer.pauseVideo === "function") {
       try {

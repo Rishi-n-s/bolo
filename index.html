@@ -245,18 +245,22 @@
       <!-- PANEL C: Search & Send Friend Request -->
       <div id="panel-find" class="sidebar-panel hidden">
         <form id="friend-search-form" class="search-box">
-          <label for="friend-search-input" class="group-heading">Find by email or @username</label>
+          <label for="friend-search-input" class="group-heading">Find by name, @username, or email</label>
           <div class="search-input-row">
             <input
               id="friend-search-input"
               type="text"
-              placeholder="friend@email.com or @username"
+              placeholder="Search name, @username, or email..."
               autocomplete="off"
-              required
             />
             <button type="submit" id="friend-search-btn" class="send-btn">Search</button>
           </div>
         </form>
+
+        <div class="available-users-header">
+          <span id="available-users-heading" class="group-heading">Available Users</span>
+          <button type="button" id="refresh-users-btn" class="refresh-users-btn" title="Refresh available users">Refresh</button>
+        </div>
 
         <div id="search-results" class="item-list"></div>
       </div>

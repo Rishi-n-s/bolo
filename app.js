@@ -117,6 +117,8 @@ const friendSearchForm = document.getElementById("friend-search-form");
 const friendSearchInput = document.getElementById("friend-search-input");
 const friendSearchBtn = document.getElementById("friend-search-btn");
 const searchResults = document.getElementById("search-results");
+const availableUsersHeading = document.getElementById("available-users-heading");
+const refreshUsersBtn = document.getElementById("refresh-users-btn");
 
 const chatStage = document.getElementById("chat-stage");
 const noChatSelected = document.getElementById("no-chat-selected");
@@ -642,6 +644,8 @@ function teardownAllListeners() {
   incomingRequestsList.replaceChildren();
   outgoingRequestsList.replaceChildren();
   searchResults.replaceChildren();
+  availableUsersCache = [];
+  availableUsersLoaded = false;
 }
 
 // ============================================================================
@@ -659,7 +663,10 @@ function switchSidebarTab(panelName) {
     if (railBtn) railBtn.classList.toggle("active", active);
     panel.classList.toggle("hidden", !active);
   });
-  if (panelName === "find") friendSearchInput.focus();
+  if (panelName === "find") {
+    loadAvailableUsers();
+    friendSearchInput.focus();
+  }
 }
 
 navChats.addEventListener("click", () => switchSidebarTab("chats"));
@@ -681,16 +688,121 @@ mobileBackBtn.addEventListener("click", () => {
 // ============================================================================
 // 6. FRIEND SEARCH & REQUESTS
 // ============================================================================
+let availableUsersCache = [];
+let availableUsersLoaded = false;
+let isLoadingAvailableUsers = false;
+
+async function loadAvailableUsers(force = false) {
+  if (!currentUser || !myProfile) return;
+  if (isLoadingAvailableUsers) return;
+  if (availableUsersLoaded && !force) {
+    renderAvailableUsers();
+    return;
+  }
+
+  isLoadingAvailableUsers = true;
+  if (refreshUsersBtn) refreshUsersBtn.disabled = true;
+  if (!availableUsersLoaded) renderAvailableUsers();
+
+  try {
+    const snap = await getDocs(query(collection(db, "users"), limit(100)));
+    const users = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (data && data.uid && data.uid !== currentUser.uid) {
+        users.push(data);
+      }
+    });
+    users.sort((a, b) =>
+      (a.displayName || a.handle || "").localeCompare(b.displayName || b.handle || "", undefined, {
+        sensitivity: "base"
+      })
+    );
+    availableUsersCache = users;
+    availableUsersLoaded = true;
+  } catch (err) {
+    console.error("Load available users error:", err);
+    showToast("Could not load available users.", "error");
+  } finally {
+    isLoadingAvailableUsers = false;
+    if (refreshUsersBtn) refreshUsersBtn.disabled = false;
+    renderAvailableUsers();
+  }
+}
+
+function renderAvailableUsers() {
+  if (!currentUser) return;
+  searchResults.replaceChildren();
+
+  if (isLoadingAvailableUsers && !availableUsersLoaded) {
+    if (availableUsersHeading) availableUsersHeading.textContent = "Available Users";
+    const loadingMsg = document.createElement("p");
+    loadingMsg.className = "muted-note";
+    loadingMsg.textContent = "Loading available users...";
+    searchResults.appendChild(loadingMsg);
+    return;
+  }
+
+  const raw = friendSearchInput.value.trim().toLowerCase();
+  const handleQuery = raw.replace(/^@/, "");
+
+  const filtered = availableUsersCache.filter((user) => {
+    if (!raw) return true;
+    const name = (user.displayName || "").toLowerCase();
+    const handle = (user.handle || "").toLowerCase();
+    const email = (user.emailLower || "").toLowerCase();
+    return name.includes(raw) || handle.includes(handleQuery) || email.includes(raw);
+  });
+
+  if (availableUsersHeading) {
+    availableUsersHeading.textContent = raw
+      ? `Matching Users (${filtered.length})`
+      : `Available Users (${filtered.length})`;
+  }
+
+  if (filtered.length === 0) {
+    const emptyMsg = document.createElement("p");
+    emptyMsg.className = "muted-note";
+    emptyMsg.textContent = raw
+      ? "No match in loaded users. Press Search to look up exact email or @username."
+      : "No other users registered yet.";
+    searchResults.appendChild(emptyMsg);
+    return;
+  }
+
+  filtered.forEach((user) => {
+    searchResults.appendChild(buildSearchResultCard(user));
+  });
+}
+
+friendSearchInput.addEventListener("input", () => {
+  if (!currentUser || !myProfile) return;
+  if (!availableUsersLoaded) {
+    loadAvailableUsers();
+  } else {
+    renderAvailableUsers();
+  }
+});
+
+if (refreshUsersBtn) {
+  refreshUsersBtn.addEventListener("click", () => {
+    loadAvailableUsers(true);
+  });
+}
+
 friendSearchForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentUser || !myProfile) return;
 
   const raw = friendSearchInput.value.trim().toLowerCase();
-  if (!raw) return;
+  if (!raw) {
+    await loadAvailableUsers(true);
+    return;
+  }
+
+  renderAvailableUsers();
 
   friendSearchBtn.disabled = true;
-  searchResults.replaceChildren();
-
   try {
     const usersCol = collection(db, "users");
     const q =
@@ -699,17 +811,28 @@ friendSearchForm.addEventListener("submit", async (e) => {
         : query(usersCol, where("handle", "==", sanitizeHandle(raw.replace(/^@/, ""))), limit(5));
 
     const snap = await getDocs(q);
-    if (snap.empty) {
-      const emptyMsg = document.createElement("p");
-      emptyMsg.className = "muted-note";
-      emptyMsg.textContent = "No registered user found with that email or @username.";
-      searchResults.appendChild(emptyMsg);
-      return;
+    if (!snap.empty) {
+      let added = false;
+      snap.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (data && data.uid && data.uid !== currentUser.uid) {
+          if (!availableUsersCache.some((u) => u.uid === data.uid)) {
+            availableUsersCache.push(data);
+            added = true;
+          }
+        }
+      });
+      if (added) {
+        availableUsersCache.sort((a, b) =>
+          (a.displayName || a.handle || "").localeCompare(
+            b.displayName || b.handle || "",
+            undefined,
+            { sensitivity: "base" }
+          )
+        );
+      }
+      renderAvailableUsers();
     }
-
-    snap.forEach((docSnap) => {
-      searchResults.appendChild(buildSearchResultCard(docSnap.data()));
-    });
   } catch (err) {
     console.error("Search error:", err);
     showToast("Search failed.", "error");
@@ -953,6 +1076,10 @@ function renderFriendRequests() {
     card.appendChild(cancelBtn);
     outgoingRequestsList.appendChild(card);
   });
+
+  if (availableUsersLoaded && !panelFind.classList.contains("hidden")) {
+    renderAvailableUsers();
+  }
 }
 
 async function acceptFriendRequest(reqId, req) {
@@ -1102,6 +1229,10 @@ function renderChatsList() {
     btn.addEventListener("click", () => openRoom(roomId));
     chatsList.appendChild(btn);
   });
+
+  if (availableUsersLoaded && !panelFind.classList.contains("hidden")) {
+    renderAvailableUsers();
+  }
 }
 
 // ============================================================================

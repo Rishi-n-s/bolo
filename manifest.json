@@ -4,8 +4,8 @@
   "description": "Real-time 1-to-1 chat, voice notes, polls, WebRTC calls, and Watch Together.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f8f7f3",
-  "theme_color": "#2563eb",
+  "background_color": "#111313",
+  "theme_color": "#161717",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -79,6 +79,15 @@ const authSuccess = document.getElementById("auth-success");
 const authSubmitBtn = document.getElementById("auth-submit-btn");
 const authSubmitLabel = document.getElementById("auth-submit-label");
 
+const railChatsBtn = document.getElementById("rail-chats-btn");
+const railRequestsBtn = document.getElementById("rail-requests-btn");
+const railFindBtn = document.getElementById("rail-find-btn");
+const railRequestsDot = document.getElementById("rail-requests-dot");
+const railSelfAvatar = document.getElementById("rail-self-avatar");
+const railCopyHandleBtn = document.getElementById("rail-copy-handle-btn");
+const newChatPlusBtn = document.getElementById("new-chat-plus-btn");
+const chatFilterInput = document.getElementById("chat-filter-input");
+
 const socialSidebar = document.getElementById("social-sidebar");
 const selfAvatar = document.getElementById("self-avatar");
 const selfNameEl = document.getElementById("self-name");
@@ -586,7 +595,9 @@ function bootSignedInUser(user, profile) {
   currentUser = user;
   myProfile = profile;
 
-  selfAvatar.textContent = profile.initials || computeInitials(profile.displayName);
+  const myInit = profile.initials || computeInitials(profile.displayName);
+  selfAvatar.textContent = myInit;
+  if (railSelfAvatar) railSelfAvatar.textContent = myInit;
   selfNameEl.textContent = profile.displayName;
   selfHandleEl.textContent = `@${profile.handle}`;
 
@@ -597,7 +608,7 @@ function bootSignedInUser(user, profile) {
   subscribeToFriendRequests();
 }
 
-copyHandleBtn.addEventListener("click", async () => {
+async function copyOwnHandle() {
   if (!myProfile) return;
   try {
     await navigator.clipboard.writeText(`@${myProfile.handle}`);
@@ -605,7 +616,10 @@ copyHandleBtn.addEventListener("click", async () => {
   } catch {
     showToast(`Your handle is @${myProfile.handle}`);
   }
-});
+}
+
+copyHandleBtn.addEventListener("click", copyOwnHandle);
+if (railCopyHandleBtn) railCopyHandleBtn.addEventListener("click", copyOwnHandle);
 
 signoutBtn.addEventListener("click", async () => {
   stopActiveAudioPlayback();
@@ -635,13 +649,14 @@ function teardownAllListeners() {
 // ============================================================================
 function switchSidebarTab(panelName) {
   const tabs = [
-    { btn: navChats, panel: panelChats, key: "chats" },
-    { btn: navRequests, panel: panelRequests, key: "requests" },
-    { btn: navFind, panel: panelFind, key: "find" }
+    { btn: navChats, railBtn: railChatsBtn, panel: panelChats, key: "chats" },
+    { btn: navRequests, railBtn: railRequestsBtn, panel: panelRequests, key: "requests" },
+    { btn: navFind, railBtn: railFindBtn, panel: panelFind, key: "find" }
   ];
-  tabs.forEach(({ btn, panel, key }) => {
+  tabs.forEach(({ btn, railBtn, panel, key }) => {
     const active = key === panelName;
     btn.classList.toggle("active", active);
+    if (railBtn) railBtn.classList.toggle("active", active);
     panel.classList.toggle("hidden", !active);
   });
   if (panelName === "find") friendSearchInput.focus();
@@ -651,6 +666,12 @@ navChats.addEventListener("click", () => switchSidebarTab("chats"));
 navRequests.addEventListener("click", () => switchSidebarTab("requests"));
 navFind.addEventListener("click", () => switchSidebarTab("find"));
 gotoAddFriendBtn.addEventListener("click", () => switchSidebarTab("find"));
+
+if (railChatsBtn) railChatsBtn.addEventListener("click", () => switchSidebarTab("chats"));
+if (railRequestsBtn) railRequestsBtn.addEventListener("click", () => switchSidebarTab("requests"));
+if (railFindBtn) railFindBtn.addEventListener("click", () => switchSidebarTab("find"));
+if (newChatPlusBtn) newChatPlusBtn.addEventListener("click", () => switchSidebarTab("find"));
+if (chatFilterInput) chatFilterInput.addEventListener("input", () => renderChatsList());
 
 mobileBackBtn.addEventListener("click", () => {
   chatStage.classList.add("mobile-hidden");
@@ -833,8 +854,13 @@ function renderFriendRequests() {
   if (count > 0) {
     requestsBadge.textContent = String(count);
     requestsBadge.classList.remove("hidden");
+    if (railRequestsDot) {
+      railRequestsDot.textContent = String(count);
+      railRequestsDot.classList.remove("hidden");
+    }
   } else {
     requestsBadge.classList.add("hidden");
+    if (railRequestsDot) railRequestsDot.classList.add("hidden");
   }
 
   incomingRequestsList.replaceChildren();
@@ -1020,8 +1046,17 @@ function renderChatsList() {
     return tB - tA;
   });
 
+  const filterText = (chatFilterInput ? chatFilterInput.value : "").trim().toLowerCase();
+
   sorted.forEach(([roomId, roomData]) => {
     const partner = getPartnerFromRoom(roomData);
+    if (
+      filterText &&
+      !partner.displayName.toLowerCase().includes(filterText) &&
+      !partner.handle.toLowerCase().includes(filterText)
+    ) {
+      return;
+    }
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `friend-card clickable ${roomId === activeRoomId ? "active" : ""}`;

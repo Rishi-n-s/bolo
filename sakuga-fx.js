@@ -12,14 +12,14 @@ const REDUCED_MOTION =
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const PALETTE = {
-  emerald: "#2563eb",
-  emeraldBright: "#ff4d6d",
-  emeraldGlow: "#60a5fa",
-  slateLight: "#ffffff",
-  slateMuted: "#4e4972",
-  crimson: "#e11d48",
-  crimsonBright: "#ff4d6d",
-  amber: "#f59e0b"
+  emerald: "#21c063",
+  emeraldBright: "#25d366",
+  emeraldGlow: "#53bdeb",
+  slateLight: "#e9edef",
+  slateMuted: "#8696a0",
+  crimson: "#f15c6d",
+  crimsonBright: "#fda4af",
+  amber: "#fbbf24"
 };
 
 class SakugaVFXEngine {

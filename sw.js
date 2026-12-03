@@ -2,7 +2,7 @@
 // sw.js — Bolo Service Worker (Home-Screen PWA Shell)
 // ============================================================================
 
-const CACHE_NAME = "bolo-shell-v5";
+const CACHE_NAME = "bolo-shell-v6";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

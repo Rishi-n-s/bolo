@@ -237,17 +237,19 @@ const WORDS = {"don":[520,297,"M3 290C4 287 6 283 7 281C9 277 18 252 19 248C20 2
 const shapes = {}, baked = new Map();
 const word = (name) => shapes[name] || (WORDS[name] && (shapes[name] = { w: WORDS[name][0], h: WORDS[name][1], p: new Path2D(WORDS[name][2]) }));
 // The outline and fill are painted once per word and colour, so a word on screen costs one drawImage a frame.
+const EN_SFX = { don: 'BOOM!', zuza: 'ADDED!', gogo: 'LOADING!', shu: 'SWISH!', kachi: 'CLICK!', pon: 'POP!' };
 function bake(name, fc, oc, dots) {
   const key = name + fc + oc + dots; let c = baked.get(key); if (c) return c;
-  const s = word(name), pad = 24, e = s.w * 0.035;
-  c = document.createElement('canvas'); c.width = s.w + pad * 2; c.height = s.h + pad * 2;
-  const x = c.getContext('2d'); x.translate(pad, pad); x.lineJoin = 'round';
-  x.strokeStyle = x.fillStyle = oc; x.lineWidth = e * 2; x.stroke(s.p); x.fill(s.p);
-  if (dots) {   // screentone letters: dots in the outline colour on white
-    const t = document.createElement('canvas'); t.width = 22; t.height = 44; const y = t.getContext('2d'); y.fillStyle = '#fff'; y.fillRect(0, 0, 22, 44); y.fillStyle = oc; y.beginPath();
-    for (const [px, py] of [[0, 0], [22, 0], [0, 44], [22, 44], [11, 22]]) { y.moveTo(px + 5.2, py); y.arc(px, py, 5.2, 0, TAU); } y.fill(); x.fillStyle = x.createPattern(t, 'repeat');
-  } else x.fillStyle = fc;
-  x.fill(s.p); baked.set(key, c); return c;
+  const label = EN_SFX[name] || String(name || 'ADDED!').toUpperCase();
+  const s = word(name) || { w: 520, h: 240 };
+  c = document.createElement('canvas'); c.width = s.w + 48; c.height = 240;
+  const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2);
+  x.font = 'italic 900 108px "Plus Jakarta Sans", -apple-system, system-ui, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  x.strokeStyle = '#0a1f14'; x.lineWidth = 24; x.strokeText(label, 0, 0);
+  x.fillStyle = dots ? '#21c063' : (fc === '#1d1a4a' ? '#21c063' : fc);
+  x.fillText(label, 0, 0);
+  baked.set(key, c); return c;
 }
 // A word lands a size too big and wobbles while it stays. col: fill colour. edge: outline colour. dots: screentone letters.
 function sfx(name, x, y, { size = 64, rot = -0.14, life = 0.95, col, edge, dots } = {}) {

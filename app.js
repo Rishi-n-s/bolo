@@ -990,7 +990,11 @@ async function acceptFriendRequest(reqId, req) {
     batch.delete(doc(db, "friend_requests", reqId));
     await batch.commit();
 
-    showToast(`You and ${req.fromName} are now connected!`);
+    if (sakugaToast && typeof sakugaToast.show === "function") {
+      sakugaToast.show(`Friend added: ${req.fromName}!`);
+    } else {
+      showToast(`Friend added: ${req.fromName}!`);
+    }
     switchSidebarTab("chats");
     openRoom(roomId);
   } catch (err) {

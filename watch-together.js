@@ -89,9 +89,7 @@ export class WatchTogetherController {
     // Modal
     this.modal = document.getElementById("watch-modal");
     this.closeModalBtn = document.getElementById("close-watch-modal-btn");
-    this.tabYt = document.getElementById("wt-tab-yt");
-    this.tabScreen = document.getElementById("wt-tab-screen");
-    this.tabLocal = document.getElementById("wt-tab-local");
+    this.wtTabs = document.getElementById("wt-tabs");
 
     this.panelYt = document.getElementById("wt-panel-yt");
     this.panelScreen = document.getElementById("wt-panel-screen");
@@ -136,9 +134,10 @@ export class WatchTogetherController {
       if (e.target === this.modal) this.closeModal();
     });
 
-    this.tabYt.addEventListener("click", () => this.switchTab("youtube"));
-    this.tabScreen.addEventListener("click", () => this.switchTab("screenshare"));
-    this.tabLocal.addEventListener("click", () => this.switchTab("local"));
+    this.wtTabs.addEventListener("change", (e) => {
+      const val = e.detail && e.detail.value;
+      if (val) this.switchTab(val);
+    });
 
     document.querySelectorAll(".wt-preset-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -277,14 +276,16 @@ export class WatchTogetherController {
 
   switchTab(tab) {
     const map = [
-      { key: "youtube", btn: this.tabYt, panel: this.panelYt },
-      { key: "screenshare", btn: this.tabScreen, panel: this.panelScreen },
-      { key: "local", btn: this.tabLocal, panel: this.panelLocal }
+      { key: "youtube", idx: 0, panel: this.panelYt },
+      { key: "screenshare", idx: 1, panel: this.panelScreen },
+      { key: "local", idx: 2, panel: this.panelLocal }
     ];
-    map.forEach(({ key, btn, panel }) => {
+    map.forEach(({ key, idx, panel }) => {
       const active = key === tab;
-      btn.classList.toggle("active", active);
       panel.classList.toggle("hidden", !active);
+      if (active && this.wtTabs && "selected" in this.wtTabs) {
+        this.wtTabs.selected = idx;
+      }
     });
   }
 

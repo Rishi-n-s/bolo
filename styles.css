@@ -42,6 +42,28 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Official Sakuga VFX Theme Tokens (Matched to Bolo Obsidian + Emerald) */
+  --sk-card: #17202c;
+  --sk-ink: #f1f5f9;
+  --sk-dim: #94a3b8;
+  --sk-soft: rgba(16, 185, 129, 0.28);
+  --sk-pri: #10b981;
+  --sk-pri-ink: #04261c;
+  --sk-acc: #34d399;
+  --sk-track: #1f2b3a;
+  --sk-r: 12px;
+  --sk-bw: 2px;
+  --sk-sh: 4px 5px 0 rgba(16, 185, 129, 0.25);
+  --sk-btn-sh: 4px 5px 0 rgba(16, 185, 129, 0.26);
+  --sk-btn-line: #10b981;
+  --sk-alt-sh: 3px 4px 0 #1f2b3a;
+  --sk-alt-line: #2d3d52;
+  --sk-tick: #34d399;
+  --sk-fill: #10b981;
+  --sk-on-pri: #04261c;
+  --sk-progress-width: 210px;
+  --sk-slider-width: 100%;
 }
 
 *,
@@ -2365,6 +2387,37 @@ a:focus-visible {
   font-size: 0.83rem;
   color: var(--text-primary);
   animation: skToastStreak 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sk-full-tabs {
+  display: block;
+  width: 100%;
+}
+
+.sk-block-btn {
+  display: block;
+  width: 100%;
+}
+
+.sk-block-btn::part(button) {
+  width: 100%;
+  padding: 12px 18px;
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.92rem;
+}
+
+.sk-compact-btn::part(button) {
+  padding: 9px 16px;
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.84rem;
+}
+
+.wt-slider-wrap {
+  flex: 1;
+  min-width: 0;
+  padding-top: 12px;
 }
 
 /* ============================================================================

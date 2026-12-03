@@ -22,6 +22,13 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="./styles.css" />
+
+  <!-- Official Sakuga VFX Web Components (shared window.SakugaFX core) -->
+  <script src="./vendor/sakuga-vfx/button.js"></script>
+  <script src="./vendor/sakuga-vfx/tabs.js"></script>
+  <script src="./vendor/sakuga-vfx/progress.js"></script>
+  <script src="./vendor/sakuga-vfx/slider.js"></script>
+  <script src="./vendor/sakuga-vfx/toast.js"></script>
 </head>
 <body>
   <!-- ==================================================================== -->
@@ -41,14 +48,10 @@
       </section>
 
       <section class="auth-card" aria-label="Account authentication">
-        <div id="auth-tabs" class="auth-tabs" role="tablist">
-          <button type="button" id="tab-signin" class="auth-tab active" role="tab" aria-selected="true">
-            Sign In
-          </button>
-          <button type="button" id="tab-signup" class="auth-tab" role="tab" aria-selected="false">
-            Create Account
-          </button>
-        </div>
+        <sakuga-tabs id="auth-tabs" label="Authentication" class="sk-full-tabs">
+          <option value="signin">Sign In</option>
+          <option value="signup">Create Account</option>
+        </sakuga-tabs>
 
         <div id="reset-header" class="reset-header hidden">
           <button type="button" id="back-to-signin-btn" class="text-btn">← Back to Sign In</button>
@@ -118,9 +121,9 @@
             </div>
           </div>
 
-          <button type="submit" id="auth-submit-btn" class="primary-btn">
+          <sakuga-button id="auth-submit-btn" type="submit" class="sk-block-btn">
             <span id="auth-submit-label">Sign In</span>
-          </button>
+          </sakuga-button>
         </form>
       </section>
     </div>
@@ -327,16 +330,14 @@
           <span id="unread-badge" class="unread-count hidden">0</span>
         </button>
 
-        <!-- Stage 2: Upload Progress Bar (Shown while uploading media/voice) -->
+        <!-- Stage 2: Upload Progress Bar (Official Sakuga Progress) -->
         <div id="upload-bar" class="upload-bar hidden" role="status" aria-live="polite">
           <div class="upload-meta">
             <span class="upload-pulse-dot" aria-hidden="true"></span>
             <span id="upload-status-label">Uploading… 0%</span>
           </div>
           <div class="upload-right">
-            <div class="upload-track">
-              <div id="upload-bar-fill" class="upload-fill"></div>
-            </div>
+            <sakuga-progress id="sakuga-upload-progress" label="Uploading media" done-label="Sent"></sakuga-progress>
             <button type="button" id="upload-cancel-btn" class="upload-cancel-btn">Cancel</button>
           </div>
         </div>
@@ -374,13 +375,7 @@
                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
               </svg>
             </button>
-            <button type="button" id="voice-send-btn" class="send-btn" title="Send voice message">
-              <span>Send</span>
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
-            </button>
+            <sakuga-button id="voice-send-btn" class="sk-compact-btn" title="Send voice message">Send</sakuga-button>
           </div>
         </div>
 
@@ -431,13 +426,9 @@
             <span id="char-counter" class="char-counter hidden">0/2000</span>
           </div>
 
-          <button type="submit" id="send-btn" class="send-btn" aria-label="Send message">
-            <span>Send</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="22" y1="2" x2="11" y2="13"></line>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-            </svg>
-          </button>
+          <sakuga-button id="send-btn" type="submit" class="sk-compact-btn" aria-label="Send message">
+            Send
+          </sakuga-button>
         </form>
       </div>
     </section>
@@ -474,8 +465,8 @@
       </div>
 
       <div class="modal-actions">
-        <button type="button" id="cancel-media-preview-btn" class="ghost-btn">Cancel</button>
-        <button type="button" id="confirm-media-send-btn" class="send-btn">Send Media</button>
+        <sakuga-button id="cancel-media-preview-btn" variant="secondary" class="sk-compact-btn">Cancel</sakuga-button>
+        <sakuga-button id="confirm-media-send-btn" class="sk-compact-btn">Send Media</sakuga-button>
       </div>
     </div>
   </div>
@@ -561,8 +552,8 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" id="cancel-poll-btn" class="ghost-btn">Cancel</button>
-          <button type="submit" id="submit-poll-btn" class="send-btn">Launch Poll</button>
+          <sakuga-button id="cancel-poll-btn" variant="secondary" class="sk-compact-btn">Cancel</sakuga-button>
+          <sakuga-button id="submit-poll-btn" type="submit" class="sk-compact-btn">Launch Poll</sakuga-button>
         </div>
       </form>
     </div>
@@ -649,7 +640,9 @@
         <div id="wt-local-controls" class="wt-controls-bar hidden">
           <button type="button" id="wt-local-play-btn" class="mini-btn accept">Pause</button>
           <span id="wt-local-time" class="mono-meta">0:00 / 0:00</span>
-          <input type="range" id="wt-local-scrubber" min="0" max="100" step="0.1" value="0" class="wt-scrubber" />
+          <div class="wt-slider-wrap">
+            <sakuga-slider id="wt-local-scrubber" min="0" max="100" step="0.1" value="0" unit="%" label="Video position"></sakuga-slider>
+          </div>
           <select id="wt-local-speed" class="wt-speed-select" aria-label="Playback speed">
             <option value="1">1x</option>
             <option value="1.25">1.25x</option>
@@ -741,11 +734,11 @@
         </button>
       </div>
 
-      <div class="sidebar-nav wt-tabs-bar" role="tablist">
-        <button type="button" id="wt-tab-yt" class="sidebar-tab active">YouTube</button>
-        <button type="button" id="wt-tab-screen" class="sidebar-tab">Screen Share</button>
-        <button type="button" id="wt-tab-local" class="sidebar-tab">Local Video</button>
-      </div>
+      <sakuga-tabs id="wt-tabs" label="Watch Together Source" class="sk-full-tabs">
+        <option value="youtube">YouTube</option>
+        <option value="screenshare">Screen Share</option>
+        <option value="local">Local Video</option>
+      </sakuga-tabs>
 
       <!-- Tab 1: YouTube Sync -->
       <div id="wt-panel-yt" class="poll-form">
@@ -762,7 +755,7 @@
           <button type="button" class="starter-chip wt-preset-chip" data-yt="4xDzrJKXOOY">Synthwave</button>
           <button type="button" class="starter-chip wt-preset-chip" data-yt="LXb3EKWsInQ">4K Nature</button>
         </div>
-        <button type="button" id="wt-start-yt-btn" class="primary-btn">Start YouTube Sync</button>
+        <sakuga-button id="wt-start-yt-btn" class="sk-block-btn">Start YouTube Sync</sakuga-button>
       </div>
 
       <!-- Tab 2: Screen Share with System Audio -->
@@ -773,7 +766,7 @@
             In your browser’s share prompt, pick a <b>Tab</b> or <b>Entire Screen</b> and toggle <b>“Also share system/tab audio”</b> ON so your friend hears crystal-clear sound while chatting with you.
           </p>
         </div>
-        <button type="button" id="wt-start-screen-btn" class="primary-btn">Share Screen with Audio</button>
+        <sakuga-button id="wt-start-screen-btn" class="sk-block-btn">Share Screen with Audio</sakuga-button>
       </div>
 
       <!-- Tab 3: Synced Local Video File -->
@@ -787,7 +780,7 @@
           </div>
           <span class="field-hint">Tip: If only you have the video file, use the Screen Share tab above to stream it directly with audio!</span>
         </div>
-        <button type="button" id="wt-start-local-btn" class="primary-btn">Start Local Video Sync</button>
+        <sakuga-button id="wt-start-local-btn" class="sk-block-btn">Start Local Video Sync</sakuga-button>
       </div>
     </div>
   </div>
@@ -802,13 +795,14 @@
         This permanently deletes the message (and any attached file) on both your screen and your friend’s screen.
       </p>
       <div class="modal-actions">
-        <button type="button" id="cancel-delete-btn" class="ghost-btn">Keep</button>
+        <sakuga-button id="cancel-delete-btn" variant="secondary" class="sk-compact-btn">Keep</sakuga-button>
         <button type="button" id="confirm-delete-btn" class="danger-btn">Remove for both</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast Stack -->
+  <!-- Official Sakuga VFX Toast + Error Toast Stack -->
+  <sakuga-toast id="sakuga-toast" style="position: fixed; left: 18px; bottom: 18px; z-index: 90;"></sakuga-toast>
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
   <script type="module" src="./app.js"></script>

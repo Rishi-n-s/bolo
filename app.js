@@ -62,8 +62,6 @@ const authView = document.getElementById("auth-view");
 const chatView = document.getElementById("chat-view");
 
 const authTabs = document.getElementById("auth-tabs");
-const tabSignin = document.getElementById("tab-signin");
-const tabSignup = document.getElementById("tab-signup");
 const resetHeader = document.getElementById("reset-header");
 const backToSigninBtn = document.getElementById("back-to-signin-btn");
 const signupFields = document.getElementById("signup-fields");
@@ -134,8 +132,9 @@ const unreadBadge = document.getElementById("unread-badge");
 // Stage 2: Upload bar, Voice Recorder, Media Preview & Lightbox DOM
 const uploadBar = document.getElementById("upload-bar");
 const uploadStatusLabel = document.getElementById("upload-status-label");
-const uploadBarFill = document.getElementById("upload-bar-fill");
+const sakugaUploadProgress = document.getElementById("sakuga-upload-progress");
 const uploadCancelBtn = document.getElementById("upload-cancel-btn");
+const sakugaToast = document.getElementById("sakuga-toast");
 
 const voiceRecordBar = document.getElementById("voice-record-bar");
 const voiceLiveDot = document.getElementById("voice-live-dot");
@@ -237,6 +236,10 @@ const messageCache = new Map();
 // 3. SAFE DOM & SVG ICON HELPERS (Zero innerHTML)
 // ============================================================================
 function showToast(text, kind = "info") {
+  if (kind !== "error" && sakugaToast && typeof sakugaToast.show === "function") {
+    sakugaToast.show(text);
+    return;
+  }
   const item = document.createElement("div");
   item.className = kind === "error" ? "toast-item error" : "toast-item";
   item.textContent = text;
@@ -355,10 +358,9 @@ function setAuthMode(mode) {
   passwordFieldGroup.classList.toggle("hidden", isReset);
   forgotPasswordRow.classList.toggle("hidden", mode !== "signin");
 
-  tabSignin.classList.toggle("active", mode === "signin");
-  tabSignup.classList.toggle("active", isSignup);
-  tabSignin.setAttribute("aria-selected", String(mode === "signin"));
-  tabSignup.setAttribute("aria-selected", String(isSignup));
+  if (!isReset && "selected" in authTabs) {
+    authTabs.selected = isSignup ? 1 : 0;
+  }
 
   authPasswordInput.required = !isReset;
   authPasswordInput.autocomplete = isSignup ? "new-password" : "current-password";
@@ -372,8 +374,12 @@ function setAuthMode(mode) {
   showAuthSuccess("");
 }
 
-tabSignin.addEventListener("click", () => setAuthMode("signin"));
-tabSignup.addEventListener("click", () => setAuthMode("signup"));
+authTabs.addEventListener("change", (e) => {
+  const val = e.detail && e.detail.value;
+  if (val === "signup" || val === "signin") {
+    setAuthMode(val);
+  }
+});
 forgotPasswordBtn.addEventListener("click", () => {
   setAuthMode("reset");
   authEmailInput.focus();
@@ -1628,13 +1634,16 @@ async function markVisibleIncomingAsSeen() {
 function showUploadBar(label, pct) {
   uploadBar.classList.remove("hidden");
   uploadStatusLabel.textContent = `${label} ${pct}%`;
-  uploadBarFill.style.width = `${pct}%`;
-  sakugaFX.progressSpark(uploadBarFill, pct);
+  if (sakugaUploadProgress && typeof sakugaUploadProgress.set === "function") {
+    sakugaUploadProgress.set(Math.max(0, Math.min(1, pct / 100)));
+  }
 }
 
 function hideUploadBar() {
   uploadBar.classList.add("hidden");
-  uploadBarFill.style.width = "0%";
+  if (sakugaUploadProgress && typeof sakugaUploadProgress.reset === "function") {
+    sakugaUploadProgress.reset();
+  }
   activeUploadHandle = null;
 }
 
@@ -2446,6 +2455,7 @@ composerForm.addEventListener("submit", async (e) => {
       lastMessageAt: serverTimestamp()
     });
 
+    if (typeof sendBtn.done === "function") sendBtn.done(0.75);
     scrollToBottom(true);
   } catch (err) {
     console.error("Send failed:", err);

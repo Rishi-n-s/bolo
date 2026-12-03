@@ -1,40 +1,46 @@
 /* ============================================================================
-   styles.css — Tether Social 1-to-1 Design System (Stage 1 + Stage 2)
-   Mobile-first, standalone PWA safe-area aware, WCAG AA+ contrast
+   styles.css — Bolo "Neo-Manga Ink & Paper" Design System
+   Crisp comic-paper surfaces, bold ink outlines, Cobalt + Electric Coral
    ============================================================================ */
 
 :root {
-  --bg-canvas: #0b0f14;
-  --bg-surface: #111720;
-  --bg-elevated: #17202c;
-  --bg-input: #0e141c;
-  --border-subtle: #1f2b3a;
-  --border-strong: #2d3d52;
+  --bg-canvas: #f8f7f3;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1eff9;
+  --bg-input: #ffffff;
+  --border-subtle: #d6d3e6;
+  --border-strong: #141226;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-primary: #141226;
+  --text-secondary: #4e4972;
+  --text-muted: #757099;
 
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-ink: #04261c;
-  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-ink: #ffffff;
+  --accent-soft: #e0e7ff;
 
-  --bubble-out-bg: #0f382c;
-  --bubble-out-border: rgba(16, 185, 129, 0.34);
-  --bubble-out-text: #ecfdf5;
+  --coral: #ff4d6d;
+  --coral-soft: #ffe4ea;
 
-  --bubble-in-bg: #161f2b;
-  --bubble-in-border: #243244;
-  --bubble-in-text: #f1f5f9;
+  --bubble-out-bg: #2563eb;
+  --bubble-out-border: #141226;
+  --bubble-out-text: #ffffff;
 
-  --danger: #f43f5e;
-  --danger-soft: rgba(244, 63, 94, 0.14);
-  --warning: #f59e0b;
+  --bubble-in-bg: #ffffff;
+  --bubble-in-border: #141226;
+  --bubble-in-text: #141226;
+
+  --danger: #e11d48;
+  --danger-soft: #ffe4e9;
+  --warning: #d97706;
+
+  --ink-shadow-sm: 2px 2px 0 #141226;
+  --ink-shadow-md: 4px 4px 0 #141226;
 
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-lg: 18px;
   --radius-pill: 999px;
 
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -43,25 +49,25 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  /* Official Sakuga VFX Theme Tokens (Matched to Bolo Obsidian + Emerald) */
-  --sk-card: #17202c;
-  --sk-ink: #f1f5f9;
-  --sk-dim: #94a3b8;
-  --sk-soft: rgba(16, 185, 129, 0.28);
-  --sk-pri: #10b981;
-  --sk-pri-ink: #04261c;
-  --sk-acc: #34d399;
-  --sk-track: #1f2b3a;
+  /* Official Sakuga VFX Theme Tokens (Matched to Neo-Manga Ink & Paper) */
+  --sk-card: #ffffff;
+  --sk-ink: #141226;
+  --sk-dim: #4e4972;
+  --sk-soft: #c7d2fe;
+  --sk-pri: #2563eb;
+  --sk-pri-ink: #ffffff;
+  --sk-acc: #ff4d6d;
+  --sk-track: #e4e1f0;
   --sk-r: 12px;
-  --sk-bw: 2px;
-  --sk-sh: 4px 5px 0 rgba(16, 185, 129, 0.25);
-  --sk-btn-sh: 4px 5px 0 rgba(16, 185, 129, 0.26);
-  --sk-btn-line: #10b981;
-  --sk-alt-sh: 3px 4px 0 #1f2b3a;
-  --sk-alt-line: #2d3d52;
-  --sk-tick: #34d399;
-  --sk-fill: #10b981;
-  --sk-on-pri: #04261c;
+  --sk-bw: 2.2px;
+  --sk-sh: 4px 5px 0 #141226;
+  --sk-btn-sh: 4px 5px 0 #141226;
+  --sk-btn-line: #141226;
+  --sk-alt-sh: 3px 4px 0 #c7d2fe;
+  --sk-alt-line: #141226;
+  --sk-tick: #141226;
+  --sk-fill: #ff4d6d;
+  --sk-on-pri: #ffffff;
   --sk-progress-width: 210px;
   --sk-slider-width: 100%;
 }
@@ -124,9 +130,9 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.08), transparent 45%),
-    var(--bg-canvas);
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(rgba(20, 18, 38, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 .auth-grid {
@@ -178,10 +184,10 @@ a:focus-visible {
 
 .auth-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  border: 2.5px solid var(--border-strong);
   border-radius: var(--radius-lg);
   padding: 24px 22px;
-  box-shadow: 0 24px 48px rgba(2, 6, 12, 0.55);
+  box-shadow: 6px 6px 0 var(--border-strong);
 }
 
 @media (min-width: 640px) {
@@ -217,9 +223,10 @@ a:focus-visible {
   padding: 11px 13px;
   border-radius: var(--radius-sm);
   background: var(--danger-soft);
-  border: 1px solid rgba(244, 63, 94, 0.4);
-  color: #fecdd3;
+  border: 2px solid var(--danger);
+  color: #9f1239;
   font-size: 0.83rem;
+  font-weight: 600;
   word-break: break-word;
 }
 
@@ -228,9 +235,10 @@ a:focus-visible {
   padding: 11px 13px;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  color: #a7f3d0;
+  border: 2px solid var(--accent);
+  color: #1e3a8a;
   font-size: 0.83rem;
+  font-weight: 600;
   line-height: 1.45;
   word-break: break-word;
 }
@@ -504,8 +512,9 @@ a:focus-visible {
   text-align: left;
   padding: 11px 12px;
   border-radius: var(--radius-md);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--ink-shadow-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -515,7 +524,8 @@ a:focus-visible {
 .friend-card.clickable:hover,
 .friend-card.active {
   border-color: var(--accent);
-  background: rgba(16, 185, 129, 0.08);
+  background: var(--accent-soft);
+  box-shadow: 3px 3px 0 var(--accent);
 }
 
 .friend-card-left {
@@ -704,10 +714,10 @@ a:focus-visible {
 .topbar {
   padding: calc(10px + var(--safe-top)) 16px 10px;
   min-height: calc(64px + var(--safe-top));
-  background: rgba(17, 23, 32, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 2px solid var(--border-strong);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -842,9 +852,10 @@ a:focus-visible {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-surface);
   color: var(--text-primary);
+  box-shadow: var(--ink-shadow-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -860,11 +871,12 @@ a:focus-visible {
 .ghost-btn {
   padding: 7px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-surface);
   color: var(--text-primary);
+  box-shadow: var(--ink-shadow-sm);
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -875,9 +887,11 @@ a:focus-visible {
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
   color: var(--accent-hover);
   font-family: var(--font-mono);
   font-size: 0.7rem;
+  font-weight: 700;
 }
 
 .message-stream {
@@ -889,6 +903,9 @@ a:focus-visible {
   flex-direction: column;
   gap: 10px;
   scroll-behavior: smooth;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(rgba(20, 18, 38, 0.065) 1px, transparent 1px);
+  background-size: 16px 16px;
   transition: background-color 0.15s ease;
 }
 
@@ -1040,15 +1057,17 @@ a:focus-visible {
 
 .msg-row.outgoing .msg-bubble {
   background: var(--bubble-out-bg);
-  border: 1px solid var(--bubble-out-border);
+  border: 2px solid var(--bubble-out-border);
   color: var(--bubble-out-text);
+  box-shadow: var(--ink-shadow-sm);
   border-bottom-right-radius: 4px;
 }
 
 .msg-row.incoming .msg-bubble {
   background: var(--bubble-in-bg);
-  border: 1px solid var(--bubble-in-border);
+  border: 2px solid var(--bubble-in-border);
   color: var(--bubble-in-text);
+  box-shadow: var(--ink-shadow-sm);
   border-bottom-left-radius: 4px;
 }
 
@@ -1161,11 +1180,11 @@ a:focus-visible {
 .speed-pill-btn {
   padding: 2px 7px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
   font-family: var(--font-mono);
   font-size: 0.66rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -1663,9 +1682,10 @@ a:focus-visible {
   width: 42px;
   height: 42px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--ink-shadow-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1673,8 +1693,8 @@ a:focus-visible {
 }
 
 .composer-tool-btn:hover {
-  color: var(--accent-hover);
-  border-color: var(--border-strong);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .composer-input-wrap {
@@ -1752,14 +1772,60 @@ a:focus-visible {
   padding: 18px;
 }
 
+.msg-row.outgoing .voice-sub-row {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.msg-row.outgoing .voice-play-btn {
+  background: #ffffff;
+  color: #141226;
+}
+
+.msg-row.outgoing .voice-seek-track {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.msg-row.outgoing .voice-seek-fill {
+  background: #ff4d6d;
+}
+
+.msg-row.incoming .voice-seek-track {
+  background: #e4e1f0;
+}
+
+.msg-row.incoming .voice-seek-fill {
+  background: var(--accent);
+}
+
+.msg-row.outgoing .poll-badge-row,
+.msg-row.outgoing .poll-question,
+.msg-row.outgoing .poll-footer {
+  color: #ffffff;
+}
+
+.msg-row.outgoing .poll-vote-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.msg-row.outgoing .poll-opt-label,
+.msg-row.outgoing .poll-vote-right {
+  color: #ffffff;
+}
+
+.msg-row.incoming .poll-vote-btn {
+  background: #f8f7f3;
+  border: 1.5px solid #141226;
+}
+
 .modal-card {
   width: 100%;
   max-width: 390px;
   padding: 22px;
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+  border: 2.5px solid var(--border-strong);
+  box-shadow: 6px 6px 0 var(--border-strong);
 }
 
 .media-modal-card {

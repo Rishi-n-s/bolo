@@ -53,6 +53,7 @@ import {
 } from "./media-storage.js";
 import { WebRTCCallManager } from "./calls-webrtc.js";
 import { WatchTogetherController } from "./watch-together.js";
+import { sakugaFX } from "./sakuga-fx.js";
 
 // ============================================================================
 // 1. DOM REFERENCES
@@ -1628,6 +1629,7 @@ function showUploadBar(label, pct) {
   uploadBar.classList.remove("hidden");
   uploadStatusLabel.textContent = `${label} ${pct}%`;
   uploadBarFill.style.width = `${pct}%`;
+  sakugaFX.progressSpark(uploadBarFill, pct);
 }
 
 function hideUploadBar() {

@@ -2364,6 +2364,39 @@ a:focus-visible {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
   font-size: 0.83rem;
   color: var(--text-primary);
+  animation: skToastStreak 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ============================================================================
+   7. SAKUGA VFX LAYER & MICRO-INTERACTIONS (Obsidian + Emerald Theme)
+   ============================================================================ */
+#sakuga-vfx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.sk-impact-flash {
+  filter: brightness(1.38) contrast(1.08);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.55), 0 0 18px rgba(16, 185, 129, 0.45) !important;
+}
+
+@keyframes skToastStreak {
+  0% {
+    opacity: 0;
+    transform: translateX(42px) skewX(-12deg) scaleX(1.16);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(-4px) skewX(3deg) scaleX(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0deg) scaleX(1);
+  }
 }
 
 .toast-item.error {

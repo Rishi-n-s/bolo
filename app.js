@@ -86,6 +86,7 @@ const railFindBtn = document.getElementById("rail-find-btn");
 const railRequestsDot = document.getElementById("rail-requests-dot");
 const railSelfAvatar = document.getElementById("rail-self-avatar");
 const railCopyHandleBtn = document.getElementById("rail-copy-handle-btn");
+const installAppBtn = document.getElementById("install-app-btn");
 const newChatPlusBtn = document.getElementById("new-chat-plus-btn");
 const chatFilterInput = document.getElementById("chat-filter-input");
 
@@ -3033,5 +3034,30 @@ window.addEventListener("keydown", (e) => {
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (installAppBtn) installAppBtn.classList.remove("hidden");
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  if (installAppBtn) installAppBtn.classList.add("hidden");
+  showToast("Bolo Web App installed!");
+});
+
+if (installAppBtn) {
+  installAppBtn.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice.catch(() => ({ outcome: "dismissed" }));
+    if (outcome === "accepted") {
+      installAppBtn.classList.add("hidden");
+    }
+    deferredInstallPrompt = null;
   });
 }

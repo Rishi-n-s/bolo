@@ -2,11 +2,14 @@
   "name": "Bolo — Speak, Call & Watch Together",
   "short_name": "Bolo",
   "description": "Real-time 1-to-1 chat, voice notes, polls, WebRTC calls, and Watch Together.",
+  "id": "/",
+  "scope": "/",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#111313",
   "theme_color": "#161717",
-  "orientation": "portrait-primary",
+  "orientation": "any",
+  "categories": ["social", "communication"],
   "icons": [
     {
       "src": "./icon.svg",

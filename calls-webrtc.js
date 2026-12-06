@@ -860,8 +860,9 @@ export class WebRTCCallManager {
         type === "video"
           ? {
               facingMode: this.facingMode,
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
+              width: { ideal: 640, max: 960 },
+              height: { ideal: 480, max: 540 },
+              frameRate: { ideal: 24, max: 30 }
             }
           : false
     };
@@ -947,7 +948,12 @@ export class WebRTCCallManager {
     if (!videoTrack) {
       try {
         const camStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: this.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
+          video: {
+            facingMode: this.facingMode,
+            width: { ideal: 640, max: 960 },
+            height: { ideal: 480, max: 540 },
+            frameRate: { ideal: 24, max: 30 }
+          }
         });
         videoTrack = camStream.getVideoTracks()[0];
         this.localStream.addTrack(videoTrack);
@@ -988,8 +994,9 @@ export class WebRTCCallManager {
       const nextStream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { exact: nextMode },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
+          width: { ideal: 640, max: 960 },
+          height: { ideal: 480, max: 540 },
+          frameRate: { ideal: 24, max: 30 }
         }
       }).catch(() =>
         navigator.mediaDevices.getUserMedia({

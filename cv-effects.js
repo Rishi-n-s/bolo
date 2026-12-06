@@ -62,12 +62,17 @@ export class VideoCVProcessor {
 
     this.maskCanvas = document.createElement("canvas");
     this.maskCtx = this.maskCanvas.getContext("2d");
+    this.maskImageData = null;
+
+    this.blurCanvas = document.createElement("canvas");
+    this.blurCtx = this.blurCanvas.getContext("2d");
 
     this.fgCanvas = document.createElement("canvas");
     this.fgCtx = this.fgCanvas.getContext("2d");
 
     this.rafId = null;
     this.lastVideoTime = -1;
+    this.lastProcessMs = 0;
     this.lastGestureAt = new Map();
 
     // Smooth auto-frame viewport state (normalized 0..1)
@@ -189,11 +194,12 @@ export class VideoCVProcessor {
   getOutputTrack() {
     if (!this.hasAnyEffect()) return this.rawTrack;
     if (!this.processedStream) {
-      const w = this.sourceVideo.videoWidth || 640;
-      const h = this.sourceVideo.videoHeight || 480;
-      this.canvas.width = w;
-      this.canvas.height = h;
-      this.processedStream = this.canvas.captureStream(24);
+      const vw = this.sourceVideo.videoWidth || 640;
+      const vh = this.sourceVideo.videoHeight || 480;
+      const scale = Math.min(1, 480 / Math.max(vw, vh));
+      this.canvas.width = Math.max(160, Math.round(vw * scale));
+      this.canvas.height = Math.max(120, Math.round(vh * scale));
+      this.processedStream = this.canvas.captureStream(20);
       this.processedTrack = this.processedStream.getVideoTracks()[0] || null;
     }
     return this.processedTrack || this.rawTrack;
@@ -239,21 +245,29 @@ export class VideoCVProcessor {
     const vid = this.sourceVideo;
     if (!vid || vid.readyState < 2 || !vid.videoWidth || !vid.videoHeight) return;
 
-    const w = vid.videoWidth;
-    const h = vid.videoHeight;
+    const nowMs = performance.now();
+    // Cap CV processing to ~20fps (50ms) so mobile CPU/GPU stays smooth
+    if (nowMs - this.lastProcessMs < 48) return;
+    if (vid.currentTime === this.lastVideoTime) return;
+    this.lastProcessMs = nowMs;
+    this.lastVideoTime = vid.currentTime;
+    this.frameCount += 1;
+
+    // Cap internal CV canvas at 480px max dimension for 4x faster segmentation & blur
+    const vw = vid.videoWidth;
+    const vh = vid.videoHeight;
+    const capScale = Math.min(1, 480 / Math.max(vw, vh));
+    const w = Math.max(160, Math.round(vw * capScale));
+    const h = Math.max(120, Math.round(vh * capScale));
+
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
-      this.maskCanvas.width = w;
-      this.maskCanvas.height = h;
       this.fgCanvas.width = w;
       this.fgCanvas.height = h;
+      this.blurCanvas.width = Math.max(80, Math.round(w * 0.25));
+      this.blurCanvas.height = Math.max(60, Math.round(h * 0.25));
     }
-
-    const nowMs = performance.now();
-    if (vid.currentTime === this.lastVideoTime) return;
-    this.lastVideoTime = vid.currentTime;
-    this.frameCount += 1;
 
     let faceResult = null;
     if ((this.autoFrameEnabled || this.faceFilterEnabled) && this.faceLandmarker) {
@@ -312,8 +326,8 @@ export class VideoCVProcessor {
       this.drawAnimeFaceFX(this.ctx, faceResult.faceLandmarks[0], w, h, nowMs);
     }
 
-    // 3. Hand-Gesture Sakuga Recognition (run every 3rd frame to save CPU)
-    if (this.gesturesEnabled && this.gestureRecognizer && this.frameCount % 3 === 0) {
+    // 3. Hand-Gesture Sakuga Recognition (run every 6th frame ~3.3Hz to save CPU)
+    if (this.gesturesEnabled && this.gestureRecognizer && this.frameCount % 6 === 0) {
       try {
         const gRes = this.gestureRecognizer.recognizeForVideo(vid, nowMs);
         const top = gRes && gRes.gestures && gRes.gestures[0] && gRes.gestures[0][0];
@@ -348,12 +362,16 @@ export class VideoCVProcessor {
     const mH = confidenceMask.height;
     const floats = confidenceMask.getAsFloat32Array();
 
-    if (this.maskCanvas.width !== mW || this.maskCanvas.height !== mH) {
+    if (
+      this.maskCanvas.width !== mW ||
+      this.maskCanvas.height !== mH ||
+      !this.maskImageData
+    ) {
       this.maskCanvas.width = mW;
       this.maskCanvas.height = mH;
+      this.maskImageData = this.maskCtx.createImageData(mW, mH);
     }
-    const imgData = this.maskCtx.createImageData(mW, mH);
-    const data = imgData.data;
+    const data = this.maskImageData.data;
     for (let i = 0; i < floats.length; i++) {
       // Smooth threshold for clean hair/edge matte
       const conf = floats[i];
@@ -364,15 +382,20 @@ export class VideoCVProcessor {
       data[idx + 2] = 255;
       data[idx + 3] = alpha;
     }
-    this.maskCtx.putImageData(imgData, 0, 0);
+    this.maskCtx.putImageData(this.maskImageData, 0, 0);
 
-    // Draw background
+    // Draw background (quarter-res blur for 10x faster GPU/CPU performance)
     const ctx = this.ctx;
     ctx.save();
     if (this.bgMode === "blur") {
-      ctx.filter = "blur(14px)";
-      this.drawCroppedVideo(ctx, vid, w, h);
-      ctx.filter = "none";
+      const bw = this.blurCanvas.width || Math.max(80, Math.round(w * 0.25));
+      const bh = this.blurCanvas.height || Math.max(60, Math.round(h * 0.25));
+      this.blurCtx.save();
+      this.blurCtx.filter = "blur(4px)";
+      this.drawCroppedVideo(this.blurCtx, vid, bw, bh);
+      this.blurCtx.filter = "none";
+      this.blurCtx.restore();
+      ctx.drawImage(this.blurCanvas, 0, 0, w, h);
     } else {
       // Bolo Emerald Anime Studio background
       const grad = ctx.createLinearGradient(0, 0, w, h);

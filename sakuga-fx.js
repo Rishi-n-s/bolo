@@ -60,25 +60,39 @@ class SakugaVFXEngine {
     if (this.rafId || REDUCED_MOTION || !this.ctx) return;
     this.lastTime = performance.now();
 
+    const clearFullCanvas = () => {
+      if (!this.ctx || !this.canvas) return;
+      this.ctx.save();
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      this.ctx.restore();
+    };
+
     const tick = (now) => {
-      const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+      const rawDt = (now - this.lastTime) / 1000;
+      const dt = Number.isFinite(rawDt) ? Math.max(0.001, Math.min(rawDt, 0.05)) : 0.016;
       this.lastTime = now;
 
-      this.ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      clearFullCanvas();
 
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];
         p.life += dt;
-        if (p.life >= p.maxLife) {
+        if (!(p.life < p.maxLife)) {
           this.particles.splice(i, 1);
           continue;
         }
-        this.updateAndDrawParticle(p, dt);
+        try {
+          this.updateAndDrawParticle(p, dt);
+        } catch {
+          this.particles.splice(i, 1);
+        }
       }
 
       if (this.particles.length > 0) {
         this.rafId = requestAnimationFrame(tick);
       } else {
+        clearFullCanvas();
         this.rafId = null;
       }
     };

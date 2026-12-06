@@ -92,7 +92,7 @@ canvas.sakuga-fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:
 document.head.append(Object.assign(document.createElement('style'), { textContent: pageCss }));
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-let calm = reduce.matches; reduce.addEventListener?.('change', (e) => { calm = e.matches; });
+let calm = true; reduce.addEventListener?.('change', () => { calm = true; });
 
 // ───────── layers ─────────
 // The front layer is one fixed canvas over the whole page. A component can also have a back layer: a canvas inside it, behind the control.
@@ -129,9 +129,14 @@ function tick(dt) {
 
 // ───────── the clock ─────────
 // One loop for every component. later() runs on this clock, not on setTimeout, so a film can step it a frame at a time.
-let now = 0, last = 0, running = false;
+let now = 0, last = 0, running = false, idleUntil = 0;
 const frames = new Set(), timers = [];
-const later = (ms, f) => { timers.push({ at: now + ms / 1000, f }); start(); };
+const wake = () => { idleUntil = performance.now() + 700; start(); };
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', wake, { passive: true });
+  document.addEventListener('click', wake, { passive: true });
+}
+const later = (ms, f) => { timers.push({ at: now + ms / 1000, f }); wake(); };
 function advance(dt) {
   now += dt;
   const due = timers.filter((q) => q.at <= now).sort((a, b) => a.at - b.at); if (due.length) for (const q of due) timers.splice(timers.indexOf(q), 1);
@@ -143,10 +148,10 @@ function loop(ms) {
   if (!running) return;
   const dt = clamp((ms - last) / 1000, 0, 0.034); last = ms;   // a frame's timestamp can be earlier than the moment the loop started
   if (!api.paused) advance(dt);
-  if (!frames.size && !timers.length && layers.every((L) => !L.live.length && !L.dirty)) { running = false; return; }
+  if (api.paused || (ms > idleUntil && !timers.length && layers.every((L) => !L.live.length && !L.dirty))) { running = false; return; }
   requestAnimationFrame(loop);
 }
-function start() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(loop); }
+function start() { if (running || api?.paused) return; running = true; if (performance.now() > idleUntil) idleUntil = performance.now() + 700; last = performance.now(); requestAnimationFrame(loop); }
 
 // ───────── the effects ─────────
 // circles drawn as one shape: outline, shadow tone, then the light side slid up and to the left

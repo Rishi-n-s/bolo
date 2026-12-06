@@ -171,14 +171,13 @@ export class WebRTCCallManager {
     this.cvBgButtons = Array.from(document.querySelectorAll("[data-cv-bg]"));
     this.cvGesturesBtn = document.getElementById("cv-gestures-btn");
     this.cvAutoFrameBtn = document.getElementById("cv-autoframe-btn");
-    this.cvFaceFxBtn = document.getElementById("cv-facefx-btn");
 
     this.cv = new VideoCVProcessor({
       onStatus: (statusText) => {
         if (this.cvStatusLabel) this.cvStatusLabel.textContent = statusText;
       },
       onGestureDetected: (gesture) => {
-        this.showToast(`Gesture VFX: ${gesture.label}`);
+        this.showToast(`Gesture: ${gesture.label}`);
       }
     });
   }
@@ -247,14 +246,6 @@ export class WebRTCCallManager {
         this.cvAutoFrameBtn.classList.toggle("active", next);
         this.cvAutoFrameBtn.textContent = next ? "On" : "Off";
         this.applyCVOptions({ autoFrameEnabled: next });
-      });
-    }
-    if (this.cvFaceFxBtn) {
-      this.cvFaceFxBtn.addEventListener("click", () => {
-        const next = !this.cv.faceFilterEnabled;
-        this.cvFaceFxBtn.classList.toggle("active", next);
-        this.cvFaceFxBtn.textContent = next ? "On" : "Off";
-        this.applyCVOptions({ faceFilterEnabled: next });
       });
     }
     this.closeStatsBtn.addEventListener("click", () => {
@@ -934,7 +925,10 @@ export class WebRTCCallManager {
     this.localVideo.classList.toggle("mirrored", this.mirrored);
     const rawVid = this.localStream.getVideoTracks()[0];
     if (rawVid) {
-      await this.cv.attachRawTrack(rawVid);
+      this.cv.rawTrack = rawVid;
+      if (this.cv.hasAnyEffect()) {
+        await this.cv.attachRawTrack(rawVid);
+      }
     }
   }
 
@@ -943,15 +937,14 @@ export class WebRTCCallManager {
       const predictedActive =
         ("bgMode" in nextOpts ? nextOpts.bgMode !== "none" : this.cv.bgMode !== "none") ||
         ("gesturesEnabled" in nextOpts ? nextOpts.gesturesEnabled : this.cv.gesturesEnabled) ||
-        ("autoFrameEnabled" in nextOpts ? nextOpts.autoFrameEnabled : this.cv.autoFrameEnabled) ||
-        ("faceFilterEnabled" in nextOpts ? nextOpts.faceFilterEnabled : this.cv.faceFilterEnabled);
+        ("autoFrameEnabled" in nextOpts ? nextOpts.autoFrameEnabled : this.cv.autoFrameEnabled);
       this.cvBtn.classList.toggle("cv-active", predictedActive);
     }
 
     try {
       const rawVid = this.localStream ? this.localStream.getVideoTracks()[0] : null;
-      if (rawVid && !this.cv.rawTrack) {
-        await this.cv.attachRawTrack(rawVid);
+      if (rawVid && (!this.cv.rawTrack || !this.cv.sourceVideo.srcObject)) {
+        this.cv.rawTrack = rawVid;
       }
       const outputTrack = await this.cv.setOptions(nextOpts);
       if (outputTrack && !this.isSharingScreen) {
@@ -961,7 +954,7 @@ export class WebRTCCallManager {
             await sender.replaceTrack(outputTrack);
           }
         }
-        this.localVideo.srcObject = new MediaStream([outputTrack]);
+        this.localVideo.srcObject = outputTrack === rawVid ? this.localStream : new MediaStream([outputTrack]);
       }
     } catch (err) {
       console.error("CV error:", err);
@@ -1252,6 +1245,7 @@ export class WebRTCCallManager {
     this.micLabel.textContent = "Mute";
     this.reconnectBanner.classList.add("hidden");
     this.statsPanel.classList.add("hidden");
+    if (window.SakugaFX) window.SakugaFX.paused = true;
     this.callOverlay.classList.remove("hidden");
   }
 
@@ -1437,10 +1431,7 @@ export class WebRTCCallManager {
       this.cvAutoFrameBtn.classList.remove("active");
       this.cvAutoFrameBtn.textContent = "Off";
     }
-    if (this.cvFaceFxBtn) {
-      this.cvFaceFxBtn.classList.remove("active");
-      this.cvFaceFxBtn.textContent = "Off";
-    }
+    if (window.SakugaFX) window.SakugaFX.paused = false;
     if (this.localStream) {
       this.localStream.getTracks().forEach((t) => t.stop());
       this.localStream = null;

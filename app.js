@@ -595,9 +595,61 @@ authForm.addEventListener("submit", async (e) => {
   }
 });
 
+const SESSION_CACHE_KEY = "bolo_cached_profile_v1";
+
+function readCachedSessionProfile() {
+  try {
+    const raw = localStorage.getItem(SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.uid && parsed.handle ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedSessionProfile(profile) {
+  if (!profile || !profile.uid) return;
+  try {
+    localStorage.setItem(
+      SESSION_CACHE_KEY,
+      JSON.stringify({
+        uid: profile.uid,
+        displayName: profile.displayName || "User",
+        handle: profile.handle,
+        emailLower: profile.emailLower || "",
+        initials: profile.initials || computeInitials(profile.displayName || "User"),
+        photoURL: profile.photoURL || "",
+        photoPath: profile.photoPath || ""
+      })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearCachedSessionProfile() {
+  try {
+    localStorage.removeItem(SESSION_CACHE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+// Optimistically show the chat shell immediately on reload if a session was cached
+const cachedStartupProfile = readCachedSessionProfile();
+let hasBootedCurrentSession = false;
+if (cachedStartupProfile) {
+  myProfile = cachedStartupProfile;
+  authView.classList.add("hidden");
+  chatView.classList.remove("hidden");
+}
+
 onAuthStateChanged(auth, async (user) => {
   if (isCompletingSignup) return;
   if (!user) {
+    hasBootedCurrentSession = false;
+    clearCachedSessionProfile();
     teardownAllListeners();
     currentUser = null;
     myProfile = null;
@@ -606,9 +658,24 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
+  const cached = readCachedSessionProfile();
+  if (cached && cached.uid === user.uid) {
+    bootSignedInUser(user, cached, true);
+    ensureUserProfile(user)
+      .then((freshProfile) => {
+        if (!currentUser || currentUser.uid !== user.uid) return;
+        myProfile = freshProfile;
+        cacheUserProfile(freshProfile);
+        writeCachedSessionProfile(freshProfile);
+        renderSelfIdentityUI();
+      })
+      .catch(() => {});
+    return;
+  }
+
   try {
     const profile = await ensureUserProfile(user);
-    bootSignedInUser(user, profile);
+    bootSignedInUser(user, profile, false);
   } catch (err) {
     console.error("Profile load error:", err);
     showAuthError("Signed in, but could not access Firestore. Ensure firestore.rules are published.");
@@ -673,19 +740,25 @@ function renderSelfIdentityUI() {
   selfHandleEl.textContent = `@${myProfile.handle}`;
 }
 
-function bootSignedInUser(user, profile) {
+function bootSignedInUser(user, profile, isFastRestore = false) {
   currentUser = user;
   myProfile = profile;
   cacheUserProfile(profile);
+  writeCachedSessionProfile(profile);
 
   renderSelfIdentityUI();
 
   authView.classList.add("hidden");
   chatView.classList.remove("hidden");
 
-  subscribeToMyRooms();
-  subscribeToFriendRequests();
-  sakugaFX.speedLinesFlash("#21c063");
+  if (!hasBootedCurrentSession) {
+    hasBootedCurrentSession = true;
+    subscribeToMyRooms();
+    subscribeToFriendRequests();
+    if (!isFastRestore) {
+      sakugaFX.speedLinesFlash("#21c063");
+    }
+  }
 }
 
 function openProfileModal() {

@@ -11,6 +11,7 @@ import {
   collection,
   doc,
   getDoc,
+  setDoc,
   addDoc,
   updateDoc,
   onSnapshot,
@@ -375,6 +376,12 @@ export class WebRTCCallManager {
     this.startSynthesizedTone("ringback");
 
     try {
+      const callsCol = collection(this.db, "rooms", roomId, "calls");
+      const callDocRef = doc(callsCol);
+      this.callId = callDocRef.id;
+      this.callDocCreated = false;
+      this.localCandidateQueue = [];
+
       this.createPeerConnection(roomId);
       this.localStream.getTracks().forEach((track) => {
         this.pc.addTrack(track, this.localStream);
@@ -386,8 +393,7 @@ export class WebRTCCallManager {
       });
       await this.pc.setLocalDescription(offer);
 
-      const callsCol = collection(this.db, "rooms", roomId, "calls");
-      const callDocRef = await addDoc(callsCol, {
+      await setDoc(callDocRef, {
         callerUid: me.uid,
         callerName: myProf.displayName,
         callerInitials: myProf.initials || "US",
@@ -402,7 +408,8 @@ export class WebRTCCallManager {
         createdAt: serverTimestamp()
       });
 
-      this.callId = callDocRef.id;
+      this.callDocCreated = true;
+      await this.flushLocalCandidateQueue(roomId);
       this.bindSignalingStreams(roomId, callDocRef.id, partnerProfile);
 
       // 38-second unanswered timeout
@@ -548,6 +555,8 @@ export class WebRTCCallManager {
       }
       const freshData = freshSnap.data();
 
+      this.callDocCreated = true;
+      this.localCandidateQueue = [];
       this.createPeerConnection(roomId);
       this.localStream.getTracks().forEach((track) => {
         this.pc.addTrack(track, this.localStream);
@@ -597,6 +606,9 @@ export class WebRTCCallManager {
         track.onunmute = () => {
           this.remoteVideo.play().catch(() => {});
           this.remoteAudio.play().catch(() => {});
+          if (this.state === "connecting" || this.state === "calling" || this.state === "ringing") {
+            this.enterConnectedState();
+          }
         };
       };
 
@@ -612,16 +624,22 @@ export class WebRTCCallManager {
     this.pc.onicecandidate = async (event) => {
       const me = this.getCurrentUser();
       if (!event.candidate || !this.callId || !me) return;
+      const candPayload = {
+        uid: me.uid,
+        candidate: event.candidate.candidate,
+        sdpMid: event.candidate.sdpMid,
+        sdpMLineIndex: event.candidate.sdpMLineIndex
+      };
+      if (!this.callDocCreated) {
+        this.localCandidateQueue = this.localCandidateQueue || [];
+        this.localCandidateQueue.push(candPayload);
+        return;
+      }
       const subcol = this.isCaller ? "callerCandidates" : "calleeCandidates";
       try {
         await addDoc(
           collection(this.db, "rooms", roomId, "calls", this.callId, subcol),
-          {
-            uid: me.uid,
-            candidate: event.candidate.candidate,
-            sdpMid: event.candidate.sdpMid,
-            sdpMLineIndex: event.candidate.sdpMLineIndex
-          }
+          candPayload
         );
       } catch {
         // Ignore if call ended concurrently
@@ -665,6 +683,18 @@ export class WebRTCCallManager {
       if (this.isCaller && data.status === "ringing" && this.state === "calling") {
         this.state = "ringing";
         this.outgoingStatus.textContent = "Ringing…";
+      }
+
+      if (
+        this.isCaller &&
+        (data.status === "connected" || data.answer) &&
+        (this.state === "calling" || this.state === "ringing")
+      ) {
+        this.state = "connecting";
+        clearTimeout(this.ringTimeout);
+        this.stopSynthesizedTone();
+        this.outgoingStage.classList.add("hidden");
+        this.callTimerEl.textContent = "Connecting…";
       }
 
       if (data.status === "declined") {
@@ -775,6 +805,16 @@ export class WebRTCCallManager {
         // Ignore stale candidates
       }
     }
+  }
+
+  async flushLocalCandidateQueue(roomId) {
+    if (!this.callId || !this.localCandidateQueue || this.localCandidateQueue.length === 0) return;
+    const subcol = this.isCaller ? "callerCandidates" : "calleeCandidates";
+    const colRef = collection(this.db, "rooms", roomId, "calls", this.callId, subcol);
+    const pending = this.localCandidateQueue.splice(0, this.localCandidateQueue.length);
+    await Promise.all(
+      pending.map((cand) => addDoc(colRef, cand).catch(() => {}))
+    );
   }
 
   enterConnectedState() {

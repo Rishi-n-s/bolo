@@ -23,5 +23,6 @@ export const SUPABASE_CONFIG = {
 // 3. WEBRTC STUN + OPTIONAL TURN SERVERS (Used starting in Stage 4 for Calls)
 export const ICE_SERVERS = [
   { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" }
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" }
 ];

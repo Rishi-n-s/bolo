@@ -1298,8 +1298,22 @@ export class WebRTCCallManager {
     clearInterval(this.statsTimer);
     this.statsTimer = setInterval(async () => {
       if (!this.pc) return;
+      const panelOpen = this.statsPanel && !this.statsPanel.classList.contains("hidden");
       try {
         const stats = await this.pc.getStats();
+        if (!panelOpen) {
+          let rttMs = null;
+          stats.forEach((report) => {
+            if (report.type === "candidate-pair" && report.state === "succeeded" && typeof report.currentRoundTripTime === "number") {
+              rttMs = Math.round(report.currentRoundTripTime * 1000);
+            }
+          });
+          if (this.state === "connected" && rttMs != null) {
+            this.callQualityBadge.textContent =
+              rttMs < 120 ? `Good · ${rttMs}ms` : rttMs < 280 ? `Fair · ${rttMs}ms` : `High RTT · ${rttMs}ms`;
+          }
+          return;
+        }
         let rttMs = null;
         let packetsLost = 0;
         let packetsReceived = 0;
@@ -1354,7 +1368,7 @@ export class WebRTCCallManager {
       } catch {
         // Ignore transient stats errors
       }
-    }, 1500);
+    }, 4500);
   }
 
   setupDraggablePip() {

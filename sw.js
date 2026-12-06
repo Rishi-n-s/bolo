@@ -1,13 +1,14 @@
 // ============================================================================
-// sw.js — Bolo Service Worker (Home-Screen PWA Shell)
+// sw.js — Bolo Service Worker (Fast Stale-While-Revalidate PWA Shell)
 // ============================================================================
 
-const CACHE_NAME = "bolo-shell-v23";
+const CACHE_NAME = "bolo-shell-v24";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./app-config.js",
   "./media-storage.js",
   "./calls-webrtc.js",
   "./cv-effects.js",
@@ -18,7 +19,6 @@ const SHELL_ASSETS = [
   "./vendor/sakuga-vfx/progress.js",
   "./vendor/sakuga-vfx/slider.js",
   "./vendor/sakuga-vfx/toast.js",
-  "./app-config.js",
   "./manifest.json",
   "./icon.svg"
 ];
@@ -45,29 +45,22 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
-  // Never intercept live Firebase, Supabase, or YouTube IFrame API traffic
-  if (
-    url.hostname.includes("googleapis.com") ||
-    url.hostname.includes("firebaseio.com") ||
-    url.hostname.includes("firebasestorage.app") ||
-    url.hostname.includes("supabase.co") ||
-    url.hostname.includes("youtube.com") ||
-    url.hostname.includes("ytimg.com")
-  ) {
-    return;
-  }
+  // Only cache same-origin app shell assets; let Firebase, Supabase, MediaPipe, and YouTube go direct
+  if (url.origin !== self.location.origin) return;
 
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      fetch(event.request)
+  event.respondWith(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(event.request);
+      const networkFetch = fetch(event.request)
         .then((response) => {
           if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            cache.put(event.request, response.clone());
           }
           return response;
         })
-        .catch(() => caches.match(event.request))
-    );
-  }
+        .catch(() => cached);
+
+      return cached || networkFetch;
+    })
+  );
 });

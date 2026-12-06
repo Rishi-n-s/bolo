@@ -1724,16 +1724,18 @@ function formatDayLabel(ts) {
   return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 }
 
-function ensureDayDivider(ts) {
+function ensureDayDivider(ts, container = messageList) {
   const dayKey = formatDayKey(ts);
-  const existing = messageList.querySelector(`[data-day-key="${dayKey}"]`);
+  const existing =
+    container.querySelector(`[data-day-key="${dayKey}"]`) ||
+    messageList.querySelector(`[data-day-key="${dayKey}"]`);
   if (existing) return existing;
 
   const pill = document.createElement("div");
   pill.className = "day-divider";
   pill.dataset.dayKey = dayKey;
   pill.textContent = formatDayLabel(ts);
-  messageList.appendChild(pill);
+  container.appendChild(pill);
   return pill;
 }
 
@@ -2030,14 +2032,16 @@ function subscribeToRoomMessages(roomId) {
       if (!initialSnapshotDone) {
         clearRenderedMessages();
         emptyState.classList.add("hidden");
+        const frag = document.createDocumentFragment();
         snapshot.forEach((docSnap) => {
           const data = docSnap.data();
           messageCache.set(docSnap.id, data);
-          ensureDayDivider(data.createdAt);
-          messageList.appendChild(
+          ensureDayDivider(data.createdAt, frag);
+          frag.appendChild(
             buildMessageElement(docSnap.id, data, docSnap.metadata.hasPendingWrites)
           );
         });
+        messageList.appendChild(frag);
         initialSnapshotDone = true;
         scrollToBottom(false);
         markVisibleIncomingAsSeen();
@@ -2069,7 +2073,29 @@ function subscribeToRoomMessages(roomId) {
           messageCache.set(docId, data);
           const existing = document.getElementById(`msg-${docId}`);
           if (existing) {
-            existing.replaceWith(buildMessageElement(docId, data, pending));
+            if (data.type === "poll") {
+              existing.replaceWith(buildMessageElement(docId, data, pending));
+            } else {
+              // Fast in-place receipt & timestamp update without destroying <img>/<video>/<audio>
+              existing.classList.toggle("pending", pending);
+              const timeEl = existing.querySelector(".msg-time");
+              if (timeEl) {
+                timeEl.textContent = pending ? "Sending…" : formatTime(data.createdAt);
+              }
+              const receipt = existing.querySelector(".receipt-tag");
+              if (receipt && currentUser && data.senderUid === currentUser.uid) {
+                const seenArr = Array.isArray(data.seenBy) ? data.seenBy : [];
+                const seenByPartner = seenArr.some((uid) => uid !== currentUser.uid);
+                receipt.className = seenByPartner ? "receipt-tag seen" : "receipt-tag";
+                receipt.replaceChildren();
+                if (!pending) {
+                  receipt.appendChild(createSvgIcon(seenByPartner ? "double-check" : "check"));
+                  const word = document.createElement("span");
+                  word.textContent = seenByPartner ? "Seen" : "Sent";
+                  receipt.appendChild(word);
+                }
+              }
+            }
           }
         } else if (change.type === "removed") {
           messageCache.delete(docId);
@@ -2871,26 +2897,45 @@ function updateJumpPill() {
   }
 }
 
-messageList.addEventListener("scroll", () => {
-  const gap = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight;
-  const wasUp = isScrolledUp;
-  isScrolledUp = gap > 120;
-  if (!isScrolledUp && wasUp) {
-    unreadWhileScrolled = 0;
-    markVisibleIncomingAsSeen();
-  }
-  updateJumpPill();
-});
+let scrollRafPending = false;
+messageList.addEventListener(
+  "scroll",
+  () => {
+    if (scrollRafPending) return;
+    scrollRafPending = true;
+    requestAnimationFrame(() => {
+      scrollRafPending = false;
+      const gap = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight;
+      const wasUp = isScrolledUp;
+      isScrolledUp = gap > 120;
+      if (!isScrolledUp && wasUp) {
+        unreadWhileScrolled = 0;
+        markVisibleIncomingAsSeen();
+      }
+      updateJumpPill();
+    });
+  },
+  { passive: true }
+);
 
 jumpLatestBtn.addEventListener("click", () => {
   scrollToBottom(true);
   markVisibleIncomingAsSeen();
 });
 
+let isMultilineComposer = false;
 function resizeComposer() {
+  const val = messageInput.value;
+  const len = val.length;
+  if (!isMultilineComposer && len < 42 && !val.includes("\n")) {
+    if (len === 0) messageInput.style.height = "";
+    charCounter.classList.add("hidden");
+    return;
+  }
   messageInput.style.height = "auto";
-  messageInput.style.height = `${Math.min(messageInput.scrollHeight, 132)}px`;
-  const len = messageInput.value.length;
+  const nextH = Math.min(messageInput.scrollHeight, 132);
+  messageInput.style.height = `${nextH}px`;
+  isMultilineComposer = nextH > 48 || val.includes("\n");
   if (len >= 1600) {
     charCounter.textContent = `${len}/2000`;
     charCounter.classList.remove("hidden");

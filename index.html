@@ -666,7 +666,7 @@
 
     <!-- Connected Video / Audio Stage -->
     <div id="call-media-stage" class="call-media-stage">
-      <video id="remote-video" autoplay playsinline class="remote-video"></video>
+      <video id="remote-video" autoplay playsinline class="remote-video fit-contain"></video>
       <audio id="remote-audio" autoplay playsinline class="hidden"></audio>
 
       <!-- Audio-Only or Remote Camera Off Placeholder -->
@@ -720,12 +720,13 @@
         </div>
       </div>
 
-      <!-- Draggable Local PIP -->
-      <div id="local-pip" class="local-pip" title="Drag to move your preview">
+      <!-- Draggable & Resizable Local PIP -->
+      <div id="local-pip" class="local-pip" title="Drag to move · Double-tap or click ⤢ to resize">
         <video id="local-video" autoplay playsinline muted class="local-video mirrored"></video>
         <div id="local-cam-off" class="local-cam-off hidden">
           <span>Cam Off</span>
         </div>
+        <button type="button" id="pip-resize-btn" class="pip-resize-btn" title="Resize your video preview" aria-label="Resize preview">⤢</button>
         <span class="pip-tag">You</span>
       </div>
 
@@ -751,7 +752,7 @@
         </div>
         <div class="call-top-right">
           <span id="call-quality-badge" class="mono-pill">STUN/ICE</span>
-          <button type="button" id="call-fit-btn" class="call-chip-btn" title="Toggle Fit / Fill (or double-click video)">Fit</button>
+          <button type="button" id="call-fit-btn" class="call-chip-btn" title="Toggle Fit / Fill (or double-click video)">Fill</button>
           <button type="button" id="call-fullscreen-btn" class="call-chip-btn" title="Toggle Fullscreen">Full</button>
           <button type="button" id="call-stats-toggle-btn" class="call-chip-btn" title="Connection Stats (Ctrl+Shift+S)">Stats</button>
         </div>

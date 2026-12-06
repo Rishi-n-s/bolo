@@ -68,7 +68,8 @@ export class WebRTCCallManager {
     this.camOff = false;
     this.facingMode = "user";
     this.mirrored = true;
-    this.fitContain = false;
+    this.fitContain = true;
+    this.pipSize = "md"; // "sm" | "md" | "lg"
 
     this.remoteCandidateQueue = [];
     this.seenCandidateKeys = new Set();
@@ -136,6 +137,7 @@ export class WebRTCCallManager {
     this.localPip = document.getElementById("local-pip");
     this.localVideo = document.getElementById("local-video");
     this.localCamOffBox = document.getElementById("local-cam-off");
+    this.pipResizeBtn = document.getElementById("pip-resize-btn");
 
     // Top Bar & Stats Panel
     this.callPartnerName = document.getElementById("call-partner-name");
@@ -177,7 +179,7 @@ export class WebRTCCallManager {
         if (this.cvStatusLabel) this.cvStatusLabel.textContent = statusText;
       },
       onGestureDetected: (gesture) => {
-        this.showToast(`Gesture: ${gesture.label}`);
+        this.showToast(`Gesture VFX: ${gesture.label}`);
       }
     });
   }
@@ -198,6 +200,22 @@ export class WebRTCCallManager {
 
     this.callFitBtn.addEventListener("click", () => this.toggleFitMode());
     this.remoteVideo.addEventListener("dblclick", () => this.toggleFitMode());
+
+    const cyclePipSize = (e) => {
+      if (e) e.stopPropagation();
+      const order = ["md", "lg", "sm"];
+      this.pipSize = order[(order.indexOf(this.pipSize) + 1) % order.length];
+      if (this.localPip) {
+        this.localPip.classList.toggle("pip-sm", this.pipSize === "sm");
+        this.localPip.classList.toggle("pip-lg", this.pipSize === "lg");
+      }
+    };
+    if (this.pipResizeBtn) {
+      this.pipResizeBtn.addEventListener("click", cyclePipSize);
+    }
+    if (this.localPip) {
+      this.localPip.addEventListener("dblclick", cyclePipSize);
+    }
 
     this.callFullscreenBtn.addEventListener("click", async () => {
       try {

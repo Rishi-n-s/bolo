@@ -7,6 +7,8 @@
 // Zero overhead (no video decode, no RAF loop) when all options are OFF.
 // ============================================================================
 
+import { sakugaFX } from "./sakuga-fx.js";
+
 const VISION_BUNDLE_URL =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 const WASM_ROOT =
@@ -22,11 +24,11 @@ const MODELS = {
 };
 
 const GESTURE_MAP = {
-  Thumb_Up: { label: "Thumbs Up 👍" },
-  Victory: { label: "Peace ✌️" },
-  Open_Palm: { label: "Wave 👋" },
-  ILoveYou: { label: "Rock On 🤟" },
-  Closed_Fist: { label: "Fist Bump ✊" }
+  Thumb_Up: { fx: "nice", label: "NICE!", color: "#25d366" },
+  Victory: { fx: "peace", label: "PEACE!", color: "#53bdeb" },
+  Open_Palm: { fx: "hey", label: "HEY!", color: "#25d366" },
+  ILoveYou: { fx: "lightning", label: "VIBE!", color: "#53bdeb" },
+  Closed_Fist: { fx: "speed", label: "POWER!", color: "#fbbf24" }
 };
 
 async function createTaskWithFallback(TaskClass, resolver, buildOpts) {
@@ -88,6 +90,7 @@ export class VideoCVProcessor {
     this.lastProcessMs = 0;
     this.lastTimestampMs = 0;
     this.lastGestureAt = new Map();
+    this.streamBursts = [];
 
     this.crop = { cx: 0.5, cy: 0.5, scale: 1 };
     this.frameCount = 0;
@@ -252,6 +255,7 @@ export class VideoCVProcessor {
       this.processedTrack = null;
       this.processedStream = null;
     }
+    this.streamBursts = [];
     this.crop = { cx: 0.5, cy: 0.5, scale: 1 };
   }
 
@@ -271,6 +275,7 @@ export class VideoCVProcessor {
     const nowPerf = performance.now();
     // ~16fps (62ms) keeps WebRTC + mobile CPU ultra-light and responsive
     if (nowPerf - this.lastProcessMs < 62) return;
+    const dt = Math.min(0.1, Math.max(0.016, (nowPerf - (this.lastProcessMs || nowPerf)) / 1000));
     this.lastProcessMs = nowPerf;
     this.frameCount += 1;
 
@@ -352,21 +357,30 @@ export class VideoCVProcessor {
       this.drawCroppedVideo(this.ctx, vid, w, h);
     }
 
-    // 3. Hand-Gesture Recognition (every 6th frame ~2.5Hz)
-    if (this.gesturesEnabled && this.gestureRecognizer && this.frameCount % 6 === 0) {
+    // 3. Hand-Gesture Anime Sakuga VFX Recognition (every 5th frame ~3Hz)
+    if (this.gesturesEnabled && this.gestureRecognizer && this.frameCount % 5 === 0) {
       try {
         const gRes = this.gestureRecognizer.recognizeForVideo(this.aiCanvas, this.nextTimestamp());
         const top = gRes && gRes.gestures && gRes.gestures[0] && gRes.gestures[0][0];
-        if (top && top.score >= 0.62 && GESTURE_MAP[top.categoryName]) {
+        const handLm = gRes && gRes.landmarks && gRes.landmarks[0];
+        if (top && top.score >= 0.58 && GESTURE_MAP[top.categoryName]) {
           const last = this.lastGestureAt.get(top.categoryName) || 0;
-          if (nowPerf - last > 2000) {
+          if (nowPerf - last > 1600) {
             this.lastGestureAt.set(top.categoryName, nowPerf);
-            this.onGestureDetected(GESTURE_MAP[top.categoryName]);
+            const anchor =
+              handLm && handLm[9]
+                ? { x: handLm[9].x * w, y: handLm[9].y * h }
+                : { x: w * 0.5, y: h * 0.5 };
+            this.triggerGestureSakuga(GESTURE_MAP[top.categoryName], anchor, w, h);
           }
         }
       } catch {
         // Ignore
       }
+    }
+
+    if (this.streamBursts.length > 0) {
+      this.renderStreamBursts(this.ctx, w, h, dt);
     }
   }
 
@@ -440,5 +454,74 @@ export class VideoCVProcessor {
     fg.restore();
 
     ctx.drawImage(this.fgCanvas, 0, 0, w, h);
+  }
+
+  renderStreamBursts(ctx, w, h, dt) {
+    for (let i = this.streamBursts.length - 1; i >= 0; i--) {
+      const b = this.streamBursts[i];
+      b.life += dt;
+      if (b.life >= b.maxLife) {
+        this.streamBursts.splice(i, 1);
+        continue;
+      }
+      const t = b.life / b.maxLife;
+      const ease = 1 - Math.pow(1 - t, 3);
+      const alpha = Math.max(0, 1 - Math.pow(t, 1.5));
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = Math.max(1.5, 4 * (1 - t));
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 12 + ease * Math.min(w, h) * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let r = 0; r < 10; r++) {
+        const ang = (Math.PI * 2 * r) / 10 + b.seed;
+        const r1 = 14 + ease * 36;
+        const r2 = r1 + (24 + (r % 2) * 14) * (1 - t * 0.5);
+        ctx.lineWidth = Math.max(1.2, 3 * (1 - t));
+        ctx.beginPath();
+        ctx.moveTo(b.x + Math.cos(ang) * r1, b.y + Math.sin(ang) * r1);
+        ctx.lineTo(b.x + Math.cos(ang) * r2, b.y + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  triggerGestureSakuga(gesture, anchor, w, h) {
+    this.streamBursts.push({
+      x: anchor ? anchor.x : w * 0.5,
+      y: anchor ? anchor.y : h * 0.5,
+      color: gesture.color || "#25d366",
+      seed: Math.random() * Math.PI,
+      life: 0,
+      maxLife: 0.6
+    });
+
+    const cx = window.innerWidth * 0.5;
+    const cy = window.innerHeight * 0.45;
+    if (gesture.fx === "speed") {
+      sakugaFX.speedLinesFlash("#21c063");
+      sakugaFX.lightningArcBurst(cx, cy, "#fbbf24");
+      sakugaFX.primaryBurst(cx, cy, gesture.label, "#fbbf24");
+    } else if (gesture.fx === "lightning") {
+      sakugaFX.lightningArcBurst(cx, cy, "#53bdeb");
+      sakugaFX.ambientAuraPulse(cx, cy, "#53bdeb");
+      sakugaFX.primaryBurst(cx, cy, gesture.label, "#53bdeb");
+    } else if (gesture.fx === "peace") {
+      sakugaFX.speedLinesFlash("#53bdeb");
+      sakugaFX.lightningArcBurst(cx, cy, "#53bdeb");
+      sakugaFX.primaryBurst(cx, cy, gesture.label, "#53bdeb");
+    } else if (gesture.fx === "nice") {
+      sakugaFX.slashCheckBurst(cx, cy);
+      sakugaFX.ambientAuraPulse(cx, cy, "#25d366");
+      sakugaFX.primaryBurst(cx, cy, gesture.label, "#25d366");
+    } else {
+      sakugaFX.ambientAuraPulse(cx, cy, "#25d366");
+      sakugaFX.primaryBurst(cx, cy, gesture.label, "#25d366");
+    }
+    this.onGestureDetected(gesture);
   }
 }

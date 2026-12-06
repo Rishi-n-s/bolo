@@ -2955,10 +2955,53 @@ messageInput.addEventListener("input", () => {
   }
 });
 
+const composerInputWrap = document.getElementById("composer-input-wrap");
+if (composerInputWrap) {
+  composerInputWrap.addEventListener("click", (e) => {
+    if (e.target !== messageInput) {
+      messageInput.focus();
+    }
+  });
+}
+
+// Keep mobile virtual keyboard open & prevent layout-shift click loss when tapping Send
+sendBtn.addEventListener("mousedown", (e) => e.preventDefault());
+
+// Sync exact visible height above mobile virtual keyboard (iOS Safari, Android Chrome & Standalone PWA)
+function syncVisualViewportHeight() {
+  const vv = window.visualViewport;
+  const h = vv ? vv.height : window.innerHeight;
+  if (h > 120) {
+    document.documentElement.style.setProperty("--app-height", `${Math.round(h)}px`);
+  }
+  if (vv && vv.offsetTop > 0 && document.activeElement === messageInput) {
+    window.scrollTo(0, 0);
+  }
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", () => {
+    syncVisualViewportHeight();
+    if (document.activeElement === messageInput && !isScrolledUp) {
+      scrollToBottom(false);
+    }
+  });
+  window.visualViewport.addEventListener("scroll", syncVisualViewportHeight);
+  syncVisualViewportHeight();
+} else {
+  window.addEventListener("resize", syncVisualViewportHeight, { passive: true });
+}
+
+messageInput.addEventListener("focus", () => {
+  setTimeout(() => {
+    syncVisualViewportHeight();
+    if (!isScrolledUp) scrollToBottom(false);
+  }, 120);
+});
+
 messageInput.addEventListener("blur", () => setTypingStatus(false));
 
 messageInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
     composerForm.requestSubmit();
   }
@@ -3077,8 +3120,17 @@ window.addEventListener("keydown", (e) => {
 });
 
 if ("serviceWorker" in navigator) {
+  let refreshingSw = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (refreshingSw) return;
+    refreshingSw = true;
+    window.location.reload();
+  });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   });
 }
 

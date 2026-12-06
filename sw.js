@@ -1,8 +1,8 @@
 // ============================================================================
-// sw.js — Bolo Service Worker (Fast Stale-While-Revalidate PWA Shell)
+// sw.js — Bolo Service Worker (Fresh Network-First Shell + Offline Cache)
 // ============================================================================
 
-const CACHE_NAME = "bolo-shell-v25";
+const CACHE_NAME = "bolo-shell-v26";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -45,22 +45,19 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
-  // Only cache same-origin app shell assets; let Firebase, Supabase, MediaPipe, and YouTube go direct
   if (url.origin !== self.location.origin) return;
 
+  // Network-first for HTML/JS/CSS so mobile devices always get latest fixes immediately;
+  // fall back to cache seamlessly when offline.
   event.respondWith(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(event.request);
-      const networkFetch = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            cache.put(event.request, response.clone());
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

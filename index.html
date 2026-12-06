@@ -483,20 +483,21 @@
             </svg>
           </button>
 
-          <div class="composer-input-wrap">
+          <div class="composer-input-wrap" id="composer-input-wrap">
             <textarea
               id="message-input"
               rows="1"
               maxlength="2000"
               placeholder="Write a message…"
               aria-label="Message text"
+              enterkeyhint="send"
             ></textarea>
             <span id="char-counter" class="char-counter hidden">0/2000</span>
           </div>
 
-          <sakuga-button id="send-btn" type="submit" class="sk-compact-btn" aria-label="Send message">
+          <button type="submit" id="send-btn" class="send-btn" aria-label="Send message">
             Send
-          </sakuga-button>
+          </button>
         </form>
       </div>
     </section>

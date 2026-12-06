@@ -878,6 +878,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
   min-width: 0;
 }
 
@@ -1002,6 +1003,7 @@ a:focus-visible {
 }
 
 .partner-meta {
+  flex: 1;
   min-width: 0;
 }
 
@@ -1009,6 +1011,7 @@ a:focus-visible {
   display: flex;
   align-items: baseline;
   gap: 7px;
+  min-width: 0;
 }
 
 .partner-title {
@@ -1017,12 +1020,16 @@ a:focus-visible {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .mono-meta {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-line {
@@ -1030,11 +1037,50 @@ a:focus-visible {
   align-items: center;
   gap: 8px;
   min-height: 18px;
+  min-width: 0;
 }
 
 .status-caption {
   font-size: 0.75rem;
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: calc(8px + var(--safe-top)) 10px 8px;
+    min-height: calc(56px + var(--safe-top));
+    gap: 6px;
+  }
+
+  .partner-summary {
+    gap: 8px;
+  }
+
+  .topbar .avatar-badge {
+    width: 36px;
+    height: 36px;
+    font-size: 0.78rem;
+  }
+
+  .partner-name-row #partner-handle {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 2px;
+  }
+
+  .topbar-actions .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .topbar-actions #rail-sync-badge {
+    display: none;
+  }
 }
 
 .typing-pill {

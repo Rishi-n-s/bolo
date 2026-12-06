@@ -251,9 +251,14 @@ export class WebRTCCallManager {
           const cId = change.doc.id;
           if (data.callerUid === me.uid) return;
 
-          // Ignore stale call docs older than 45 seconds
-          const ageMs = Date.now() - (data.createdAtMs || Date.now());
-          if (ageMs > 45000) return;
+          // Ignore stale call docs older than 2 minutes (tolerates minor clock skew)
+          const createdMs =
+            data.createdAtMs ||
+            (data.createdAt && typeof data.createdAt.toMillis === "function"
+              ? data.createdAt.toMillis()
+              : Date.now());
+          const ageMs = Date.now() - createdMs;
+          if (ageMs > 120000) return;
 
           if (change.type === "added") {
             this.handleIncomingCallSignal(rId, cId, data);
@@ -515,18 +520,28 @@ export class WebRTCCallManager {
     this.remoteCandidateQueue = [];
     this.seenCandidateKeys.clear();
     this.remoteStream = new MediaStream();
+    this.remoteVideo.muted = true; // Audio plays via remoteAudio so video always autoplays cleanly
     this.remoteVideo.srcObject = this.remoteStream;
     this.remoteAudio.srcObject = this.remoteStream;
 
     this.pc = new RTCPeerConnection(buildRtcConfiguration());
 
     this.pc.ontrack = (event) => {
+      const addUniqueTrack = (track) => {
+        if (!track) return;
+        if (!this.remoteStream.getTrackById(track.id)) {
+          this.remoteStream.addTrack(track);
+        }
+        track.onunmute = () => {
+          this.remoteVideo.play().catch(() => {});
+          this.remoteAudio.play().catch(() => {});
+        };
+      };
+
       if (event.streams && event.streams[0]) {
-        event.streams[0].getTracks().forEach((t) => {
-          this.remoteStream.addTrack(t);
-        });
+        event.streams[0].getTracks().forEach(addUniqueTrack);
       } else if (event.track) {
-        this.remoteStream.addTrack(event.track);
+        addUniqueTrack(event.track);
       }
       this.remoteVideo.play().catch(() => {});
       this.remoteAudio.play().catch(() => {});
@@ -608,8 +623,10 @@ export class WebRTCCallManager {
         return;
       }
 
-      // Caller receives initial or renegotiated answer
-      if (this.isCaller && data.answer && this.pc) {
+      // Initial or renegotiated answer (for whoever currently has a local offer)
+      const me = this.getCurrentUser();
+      const myUid = me ? me.uid : "";
+      if (data.answer && this.pc && data.answerBy !== myUid) {
         const currentRemoteSdp =
           this.pc.remoteDescription && this.pc.remoteDescription.sdp;
         if (
@@ -625,8 +642,14 @@ export class WebRTCCallManager {
         }
       }
 
-      // Callee handles ICE-restart / screen-share renegotiation offers
-      if (!this.isCaller && data.offer && this.pc && this.pc.remoteDescription) {
+      // Peer handles ICE-restart / camera-on / screen-share renegotiation offers
+      if (
+        data.offer &&
+        this.pc &&
+        this.pc.remoteDescription &&
+        data.offerBy !== myUid &&
+        (data.offerBy || !this.isCaller)
+      ) {
         if (
           this.pc.signalingState === "stable" &&
           this.pc.remoteDescription.sdp !== data.offer.sdp
@@ -637,7 +660,8 @@ export class WebRTCCallManager {
             const newAns = await this.pc.createAnswer();
             await this.pc.setLocalDescription(newAns);
             await updateDoc(callRef, {
-              answer: { type: newAns.type, sdp: newAns.sdp }
+              answer: { type: newAns.type, sdp: newAns.sdp },
+              answerBy: myUid
             });
           } catch (err) {
             console.warn("Renegotiation answer warning:", err);
@@ -701,6 +725,8 @@ export class WebRTCCallManager {
 
     this.outgoingStage.classList.add("hidden");
     this.reconnectBanner.classList.add("hidden");
+    this.remoteVideo.play().catch(() => {});
+    this.remoteAudio.play().catch(() => {});
 
     if (!this.durationTimer) {
       this.durationSec = 0;
@@ -778,7 +804,29 @@ export class WebRTCCallManager {
           : false
     };
 
-    this.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+    try {
+      this.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (err) {
+      if (type === "video") {
+        // Fallback if ideal 720p/facingMode constraints fail on a device
+        try {
+          this.localStream = await navigator.mediaDevices.getUserMedia({
+            audio: constraints.audio,
+            video: true
+          });
+        } catch {
+          // Final fallback: join audio-only if camera is unavailable/busy
+          this.localStream = await navigator.mediaDevices.getUserMedia({
+            audio: constraints.audio,
+            video: false
+          });
+          this.camOff = true;
+          this.showToast("Camera unavailable — joined with audio only.");
+        }
+      } else {
+        throw err;
+      }
+    }
     this.localVideo.srcObject = this.localStream;
     this.localVideo.classList.toggle("mirrored", this.mirrored);
   }
@@ -879,12 +927,14 @@ export class WebRTCCallManager {
 
   async renegotiateOffer() {
     if (!this.pc || !this.callRoomId || !this.callId) return;
-    if (!this.isCaller) return;
+    if (this.pc.signalingState !== "stable") return;
+    const me = this.getCurrentUser();
     try {
       const offer = await this.pc.createOffer();
       await this.pc.setLocalDescription(offer);
       await updateDoc(doc(this.db, "rooms", this.callRoomId, "calls", this.callId), {
-        offer: { type: offer.type, sdp: offer.sdp }
+        offer: { type: offer.type, sdp: offer.sdp },
+        offerBy: me ? me.uid : ""
       });
     } catch (err) {
       console.warn("Renegotiate warning:", err);
@@ -1283,6 +1333,8 @@ export class WebRTCCallManager {
     this.callOverlay.classList.add("hidden");
     this.outgoingStage.classList.add("hidden");
     this.reconnectBanner.classList.add("hidden");
+    this.remoteVideo.play().catch(() => {});
+    this.remoteAudio.play().catch(() => {});
 
     if (notifyFirestore && rId && cId) {
       try {

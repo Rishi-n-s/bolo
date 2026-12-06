@@ -3005,6 +3005,69 @@ a:focus-visible {
   margin-top: 4px;
 }
 
+/* ============================================================================
+   CALL CV STUDIO PANEL (MediaPipe Blur, Gestures, Face FX)
+   ============================================================================ */
+.call-cv-panel {
+  position: absolute;
+  bottom: calc(82px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, calc(100vw - 24px));
+  z-index: 28;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(17, 23, 32, 0.92);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cv-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cv-chip-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.cv-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cv-chip.active {
+  background: rgba(33, 192, 99, 0.22);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
+.call-dock-btn.cv-active {
+  background: rgba(33, 192, 99, 0.24);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
 .mobile-only {
   display: inline-flex;
 }

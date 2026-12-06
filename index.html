@@ -757,8 +757,40 @@
         </div>
       </div>
 
+      <!-- Computer Vision (MediaPipe) Studio Panel -->
+      <div id="call-cv-panel" class="call-cv-panel hidden" aria-label="Video Computer Vision Effects">
+        <div class="stats-head">
+          <strong>AI Video &amp; CV Studio</strong>
+          <span id="cv-status-label" class="mono-meta">Off</span>
+          <button type="button" id="close-cv-btn" class="text-btn">Close</button>
+        </div>
+        <div class="cv-row">
+          <span class="cv-label">Background</span>
+          <div class="cv-chip-group" role="group" aria-label="Background mode">
+            <button type="button" class="cv-chip active" data-cv-bg="none">Off</button>
+            <button type="button" class="cv-chip" data-cv-bg="blur">Blur</button>
+            <button type="button" class="cv-chip" data-cv-bg="studio">Studio</button>
+          </div>
+        </div>
+        <div class="cv-row">
+          <span class="cv-label">Hand Gestures (👍 ✌️ 👋)</span>
+          <button type="button" id="cv-gestures-btn" class="cv-chip">Off</button>
+        </div>
+        <div class="cv-row">
+          <span class="cv-label">Auto-Frame Face</span>
+          <button type="button" id="cv-autoframe-btn" class="cv-chip">Off</button>
+        </div>
+        <div class="cv-row">
+          <span class="cv-label">Anime Face FX</span>
+          <button type="button" id="cv-facefx-btn" class="cv-chip">Off</button>
+        </div>
+      </div>
+
       <!-- Bottom Control Dock -->
       <div class="call-bottom-dock">
+        <button type="button" id="call-cv-btn" class="call-dock-btn" title="AI Background Blur, Gestures &amp; Face FX">
+          <span>AI FX</span>
+        </button>
         <button type="button" id="call-watch-btn" class="call-dock-btn watch-accent" title="Watch YouTube or Video Together">
           <span>Watch</span>
         </button>

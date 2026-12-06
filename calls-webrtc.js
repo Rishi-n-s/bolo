@@ -21,6 +21,7 @@ import {
 
 import { ICE_SERVERS } from "./app-config.js";
 import { formatDuration } from "./media-storage.js";
+import { VideoCVProcessor } from "./cv-effects.js";
 
 function buildRtcConfiguration() {
   const servers = Array.isArray(ICE_SERVERS) ? [...ICE_SERVERS] : [
@@ -160,6 +161,25 @@ export class WebRTCCallManager {
     this.flipBtn = document.getElementById("call-flip-btn");
     this.mirrorBtn = document.getElementById("call-mirror-btn");
     this.hangupBtn = document.getElementById("call-hangup-btn");
+
+    // Computer Vision Studio Controls
+    this.cvBtn = document.getElementById("call-cv-btn");
+    this.cvPanel = document.getElementById("call-cv-panel");
+    this.closeCvBtn = document.getElementById("close-cv-btn");
+    this.cvStatusLabel = document.getElementById("cv-status-label");
+    this.cvBgButtons = Array.from(document.querySelectorAll("[data-cv-bg]"));
+    this.cvGesturesBtn = document.getElementById("cv-gestures-btn");
+    this.cvAutoFrameBtn = document.getElementById("cv-autoframe-btn");
+    this.cvFaceFxBtn = document.getElementById("cv-facefx-btn");
+
+    this.cv = new VideoCVProcessor({
+      onStatus: (statusText) => {
+        if (this.cvStatusLabel) this.cvStatusLabel.textContent = statusText;
+      },
+      onGestureDetected: (gesture) => {
+        this.showToast(`Gesture ${gesture.emoji} ${gesture.label}`);
+      }
+    });
   }
 
   bindEvents() {
@@ -194,6 +214,48 @@ export class WebRTCCallManager {
     this.callStatsToggleBtn.addEventListener("click", () => {
       this.statsPanel.classList.toggle("hidden");
     });
+
+    if (this.cvBtn && this.cvPanel) {
+      this.cvBtn.addEventListener("click", () => {
+        this.cvPanel.classList.toggle("hidden");
+      });
+    }
+    if (this.closeCvBtn && this.cvPanel) {
+      this.closeCvBtn.addEventListener("click", () => {
+        this.cvPanel.classList.add("hidden");
+      });
+    }
+    this.cvBgButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.cvBg || "none";
+        this.cvBgButtons.forEach((b) => b.classList.toggle("active", b === btn));
+        this.applyCVOptions({ bgMode: mode });
+      });
+    });
+    if (this.cvGesturesBtn) {
+      this.cvGesturesBtn.addEventListener("click", () => {
+        const next = !this.cv.gesturesEnabled;
+        this.cvGesturesBtn.classList.toggle("active", next);
+        this.cvGesturesBtn.textContent = next ? "On" : "Off";
+        this.applyCVOptions({ gesturesEnabled: next });
+      });
+    }
+    if (this.cvAutoFrameBtn) {
+      this.cvAutoFrameBtn.addEventListener("click", () => {
+        const next = !this.cv.autoFrameEnabled;
+        this.cvAutoFrameBtn.classList.toggle("active", next);
+        this.cvAutoFrameBtn.textContent = next ? "On" : "Off";
+        this.applyCVOptions({ autoFrameEnabled: next });
+      });
+    }
+    if (this.cvFaceFxBtn) {
+      this.cvFaceFxBtn.addEventListener("click", () => {
+        const next = !this.cv.faceFilterEnabled;
+        this.cvFaceFxBtn.classList.toggle("active", next);
+        this.cvFaceFxBtn.textContent = next ? "On" : "Off";
+        this.applyCVOptions({ faceFilterEnabled: next });
+      });
+    }
     this.closeStatsBtn.addEventListener("click", () => {
       this.statsPanel.classList.add("hidden");
     });
@@ -829,6 +891,42 @@ export class WebRTCCallManager {
     }
     this.localVideo.srcObject = this.localStream;
     this.localVideo.classList.toggle("mirrored", this.mirrored);
+    const rawVid = this.localStream.getVideoTracks()[0];
+    if (rawVid) {
+      await this.cv.attachRawTrack(rawVid);
+    }
+  }
+
+  async applyCVOptions(nextOpts) {
+    if (this.cvBtn) {
+      const predictedActive =
+        ("bgMode" in nextOpts ? nextOpts.bgMode !== "none" : this.cv.bgMode !== "none") ||
+        ("gesturesEnabled" in nextOpts ? nextOpts.gesturesEnabled : this.cv.gesturesEnabled) ||
+        ("autoFrameEnabled" in nextOpts ? nextOpts.autoFrameEnabled : this.cv.autoFrameEnabled) ||
+        ("faceFilterEnabled" in nextOpts ? nextOpts.faceFilterEnabled : this.cv.faceFilterEnabled);
+      this.cvBtn.classList.toggle("cv-active", predictedActive);
+    }
+
+    try {
+      const rawVid = this.localStream ? this.localStream.getVideoTracks()[0] : null;
+      if (rawVid && !this.cv.rawTrack) {
+        await this.cv.attachRawTrack(rawVid);
+      }
+      const outputTrack = await this.cv.setOptions(nextOpts);
+      if (outputTrack && !this.isSharingScreen) {
+        if (this.pc) {
+          const sender = this.pc.getSenders().find((s) => s.track && s.track.kind === "video");
+          if (sender) {
+            await sender.replaceTrack(outputTrack);
+          }
+        }
+        this.localVideo.srcObject = new MediaStream([outputTrack]);
+      }
+    } catch (err) {
+      console.error("CV error:", err);
+      this.showToast("Could not start AI Vision effect on this device.", "error");
+      if (this.cvStatusLabel) this.cvStatusLabel.textContent = "Unavailable";
+    }
   }
 
   toggleMic() {
@@ -908,12 +1006,14 @@ export class WebRTCCallManager {
         oldTrack.stop();
       }
       this.localStream.addTrack(newVideoTrack);
-      this.localVideo.srcObject = this.localStream;
+      const outputTrack = await this.cv.attachRawTrack(newVideoTrack);
+      const previewTrack = outputTrack || newVideoTrack;
+      this.localVideo.srcObject = new MediaStream([previewTrack]);
 
-      if (this.pc) {
+      if (this.pc && !this.isSharingScreen) {
         const sender = this.pc.getSenders().find((s) => s.track && s.track.kind === "video");
         if (sender) {
-          await sender.replaceTrack(newVideoTrack);
+          await sender.replaceTrack(previewTrack);
         }
       }
 
@@ -1275,6 +1375,25 @@ export class WebRTCCallManager {
 
   releaseMedia() {
     this.stopScreenShare();
+    if (this.cv) {
+      this.cv.dispose();
+    }
+    if (this.cvPanel) this.cvPanel.classList.add("hidden");
+    if (this.cvBtn) this.cvBtn.classList.remove("cv-active");
+    if (this.cvStatusLabel) this.cvStatusLabel.textContent = "Off";
+    this.cvBgButtons.forEach((b) => b.classList.toggle("active", b.dataset.cvBg === "none"));
+    if (this.cvGesturesBtn) {
+      this.cvGesturesBtn.classList.remove("active");
+      this.cvGesturesBtn.textContent = "Off";
+    }
+    if (this.cvAutoFrameBtn) {
+      this.cvAutoFrameBtn.classList.remove("active");
+      this.cvAutoFrameBtn.textContent = "Off";
+    }
+    if (this.cvFaceFxBtn) {
+      this.cvFaceFxBtn.classList.remove("active");
+      this.cvFaceFxBtn.textContent = "Off";
+    }
     if (this.localStream) {
       this.localStream.getTracks().forEach((t) => t.stop());
       this.localStream = null;

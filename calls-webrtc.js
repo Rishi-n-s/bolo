@@ -177,7 +177,7 @@ export class WebRTCCallManager {
         if (this.cvStatusLabel) this.cvStatusLabel.textContent = statusText;
       },
       onGestureDetected: (gesture) => {
-        this.showToast(`Gesture ${gesture.emoji} ${gesture.label}`);
+        this.showToast(`Gesture VFX: ${gesture.label}`);
       }
     });
   }

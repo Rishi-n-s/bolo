@@ -24,11 +24,11 @@ const MODELS = {
 };
 
 const GESTURE_MAP = {
-  Thumb_Up: { emoji: "👍", fx: "burst", label: "NICE!" },
-  Victory: { emoji: "✌️", fx: "emoji", label: "PEACE!" },
-  Open_Palm: { emoji: "👋", fx: "emoji", label: "HEY!" },
-  ILoveYou: { emoji: "🤟", fx: "lightning", label: "VIBE!" },
-  Closed_Fist: { emoji: "✊", fx: "speed", label: "POWER!" }
+  Thumb_Up: { fx: "nice", label: "NICE!" },
+  Victory: { fx: "peace", label: "PEACE!" },
+  Open_Palm: { fx: "hey", label: "HEY!" },
+  ILoveYou: { fx: "lightning", label: "VIBE!" },
+  Closed_Fist: { fx: "speed", label: "POWER!" }
 };
 
 export class VideoCVProcessor {
@@ -484,15 +484,23 @@ export class VideoCVProcessor {
     const cy = window.innerHeight * 0.45;
     if (gesture.fx === "speed") {
       sakugaFX.speedLinesFlash("#21c063");
+      sakugaFX.lightningArcBurst(cx, cy, "#25d366");
       sakugaFX.primaryBurst(cx, cy, gesture.label, "#25d366");
     } else if (gesture.fx === "lightning") {
       sakugaFX.lightningArcBurst(cx, cy, "#53bdeb");
+      sakugaFX.ambientAuraPulse(cx, cy, "#53bdeb");
       sakugaFX.primaryBurst(cx, cy, gesture.label, "#53bdeb");
-    } else if (gesture.fx === "burst") {
+    } else if (gesture.fx === "peace") {
+      sakugaFX.speedLinesFlash("#53bdeb");
+      sakugaFX.lightningArcBurst(cx, cy, "#53bdeb");
+      sakugaFX.primaryBurst(cx, cy, gesture.label, "#53bdeb");
+    } else if (gesture.fx === "nice") {
+      sakugaFX.slashCheckBurst(cx, cy);
+      sakugaFX.ambientAuraPulse(cx, cy, "#25d366");
       sakugaFX.primaryBurst(cx, cy, gesture.label, "#25d366");
-      sakugaFX.floatingEmojiBurst(gesture.emoji, cx, cy);
     } else {
-      sakugaFX.floatingEmojiBurst(gesture.emoji, cx, cy);
+      sakugaFX.ambientAuraPulse(cx, cy, "#25d366");
+      sakugaFX.primaryBurst(cx, cy, gesture.label, "#25d366");
     }
     this.onGestureDetected(gesture);
   }

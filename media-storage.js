@@ -3,7 +3,7 @@
 // Uses direct Supabase Storage REST + XHR for zero-dependency 0-100% progress.
 // ============================================================================
 
-import { SUPABASE_CONFIG } from "./firebase-config.js";
+import { SUPABASE_CONFIG } from "./app-config.js";
 
 export const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // 50 MB
 

@@ -39,7 +39,7 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
-import { FIREBASE_CONFIG } from "./firebase-config.js";
+import { FIREBASE_CONFIG } from "./app-config.js";
 import {
   MAX_MEDIA_BYTES,
   isSupabaseConfigured,
@@ -565,6 +565,12 @@ authForm.addEventListener("submit", async (e) => {
       msg = "Please enter a valid email address.";
     } else if (err.code === "auth/weak-password") {
       msg = "Password should be at least 6 characters.";
+    } else if (err.code === "auth/operation-not-allowed") {
+      msg = "Email/Password sign-in is disabled in Firebase Console -> Authentication -> Sign-in method.";
+    } else if (err.code === "auth/too-many-requests") {
+      msg = "Too many attempts. Please wait a moment and try again.";
+    } else if (err.code === "auth/network-request-failed") {
+      msg = "Network error reaching Firebase Auth. Check your connection.";
     }
     showAuthError(msg);
   } finally {

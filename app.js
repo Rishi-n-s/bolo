@@ -685,6 +685,7 @@ function bootSignedInUser(user, profile) {
 
   subscribeToMyRooms();
   subscribeToFriendRequests();
+  sakugaFX.speedLinesFlash("#21c063");
 }
 
 function openProfileModal() {
@@ -751,6 +752,10 @@ if (profileUploadBtn && profilePhotoInput) {
       );
       if (profileRemovePhotoBtn) profileRemovePhotoBtn.classList.remove("hidden");
       if (profilePhotoStatus) profilePhotoStatus.textContent = "Profile photo updated!";
+      if (profileAvatarPreview) {
+        const rect = profileAvatarPreview.getBoundingClientRect();
+        sakugaFX.lightningArcBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, "#25d366");
+      }
       showToast("Profile photo updated!");
     } catch (err) {
       console.error("Avatar upload failed:", err);
@@ -1349,6 +1354,8 @@ async function acceptFriendRequest(reqId, req) {
     } else {
       showToast(`Friend added: ${req.fromName}!`);
     }
+    sakugaFX.speedLinesFlash("#21c063");
+    sakugaFX.lightningArcBurst(window.innerWidth / 2, window.innerHeight / 2, "#25d366");
     switchSidebarTab("chats");
     openRoom(roomId);
   } catch (err) {
@@ -1972,9 +1979,11 @@ function subscribeToRoomMessages(roomId) {
           messageCache.set(docId, data);
           if (!document.getElementById(`msg-${docId}`)) {
             ensureDayDivider(data.createdAt);
-            messageList.appendChild(buildMessageElement(docId, data, pending));
+            const msgEl = buildMessageElement(docId, data, pending);
+            messageList.appendChild(msgEl);
 
             const isMine = currentUser && data.senderUid === currentUser.uid;
+            sakugaFX.messagePopBurst(msgEl, isMine);
             if (isScrolledUp && !isMine) {
               unreadWhileScrolled += 1;
               updateJumpPill();

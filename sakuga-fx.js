@@ -171,6 +171,50 @@ class SakugaVFXEngine {
       ctx.strokeText(p.label, 0, 0);
       ctx.fillStyle = p.color;
       ctx.fillText(p.label, 0, 0);
+    } else if (p.kind === "speedline") {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const cx = w / 2;
+      const cy = h / 2;
+      const maxR = Math.hypot(cx, cy);
+      const innerR = maxR * (0.48 + (1 - easeOut) * 0.24);
+      const outerR = maxR * 1.06;
+      const x1 = cx + Math.cos(p.angle) * innerR;
+      const y1 = cy + Math.sin(p.angle) * innerR;
+      const x2 = cx + Math.cos(p.angle) * outerR;
+      const y2 = cy + Math.sin(p.angle) * outerR;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.width * (1 - t * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    } else if (p.kind === "lightning") {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(1.2, p.lineWidth * (1 - t));
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      p.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+    } else if (p.kind === "emoji") {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      p.rot += p.vRot * dt;
+      const sc = t < 0.15 ? 0.5 + (t / 0.15) * 0.7 : 1.2 - t * 0.35;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(sc, sc);
+      ctx.font = `${p.size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.emoji, 0, 0);
     }
 
     ctx.restore();
@@ -429,6 +473,106 @@ class SakugaVFXEngine {
   }
 
   // ==========================================================================
+  // CUSTOM BOLO SAKUGA EFFECTS (Speed Lines, Lightning, Emoji Shower, Pop)
+  // ==========================================================================
+  speedLinesFlash(color = PALETTE.emeraldBright) {
+    if (REDUCED_MOTION) return;
+    const count = 28;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.08;
+      this.particles.push({
+        kind: "speedline",
+        angle,
+        width: 1.5 + Math.random() * 2.5,
+        color: i % 3 === 0 ? PALETTE.slateLight : color,
+        life: 0,
+        maxLife: 0.36 + Math.random() * 0.1
+      });
+    }
+    this.startLoop();
+  }
+
+  lightningArcBurst(x, y, color = PALETTE.emeraldGlow) {
+    if (REDUCED_MOTION) return;
+    const bolts = 5;
+    for (let b = 0; b < bolts; b++) {
+      const baseAngle = (Math.PI * 2 * b) / bolts + (Math.random() - 0.5) * 0.5;
+      const segments = 5;
+      const points = [{ x, y }];
+      let cx = x;
+      let cy = y;
+      for (let s = 1; s <= segments; s++) {
+        const step = 12 + Math.random() * 14;
+        const jitter = (Math.random() - 0.5) * 0.9;
+        cx += Math.cos(baseAngle + jitter) * step;
+        cy += Math.sin(baseAngle + jitter) * step;
+        points.push({ x: cx, y: cy });
+      }
+      this.particles.push({
+        kind: "lightning",
+        points,
+        lineWidth: 2.6,
+        color: b % 2 === 0 ? color : PALETTE.emeraldBright,
+        life: 0,
+        maxLife: 0.24 + Math.random() * 0.08
+      });
+    }
+    this.startLoop();
+  }
+
+  floatingEmojiBurst(emoji = "✨", x, y) {
+    if (REDUCED_MOTION) return;
+    const count = 6;
+    for (let i = 0; i < count; i++) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.5;
+      const speed = 130 + Math.random() * 140;
+      this.particles.push({
+        kind: "emoji",
+        emoji,
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        rot: (Math.random() - 0.5) * 0.4,
+        vRot: (Math.random() - 0.5) * 6,
+        size: 16 + Math.floor(Math.random() * 8),
+        life: 0,
+        maxLife: 0.68 + Math.random() * 0.18
+      });
+    }
+    this.secondaryBurst(x, y, PALETTE.amber);
+    this.startLoop();
+  }
+
+  messagePopBurst(el, isOwn = true) {
+    if (REDUCED_MOTION || !el) return;
+    this.squashElement(el, false);
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const x = isOwn ? rect.right - 14 : rect.left + 14;
+    const y = rect.top + 14;
+    this.ambientAuraPulse(x, y, isOwn ? PALETTE.emeraldBright : PALETTE.emeraldGlow);
+  }
+
+  ambientAuraPulse(x, y, color = PALETTE.emeraldBright) {
+    if (REDUCED_MOTION) return;
+    for (let i = 0; i < 2; i++) {
+      this.particles.push({
+        kind: "ring",
+        x,
+        y,
+        rStart: 6 + i * 8,
+        rEnd: 34 + i * 16,
+        lineWidth: 2.2 - i * 0.6,
+        color,
+        life: 0,
+        maxLife: 0.34 + i * 0.08
+      });
+    }
+    this.startLoop();
+  }
+
+  // ==========================================================================
   // GLOBAL DELEGATION — Hooks All Buttons, Tabs, Inputs, Sliders & Polls
   // ==========================================================================
   bindGlobalDelegation() {
@@ -478,7 +622,15 @@ class SakugaVFXEngine {
         } else if (btn.classList.contains("reaction-btn")) {
           this.squashElement(btn, true);
           const emoji = (btn.dataset.emoji || "✨").trim();
-          this.primaryBurst(cx, cy, emoji, PALETTE.amber);
+          this.floatingEmojiBurst(emoji, cx, cy);
+        } else if (
+          btn.id === "header-watch-btn" ||
+          btn.id === "call-watch-btn" ||
+          btn.id === "header-video-btn"
+        ) {
+          this.squashElement(btn, true);
+          this.speedLinesFlash(PALETTE.emeraldGlow);
+          this.lightningArcBurst(cx, cy, PALETTE.emeraldGlow);
         } else {
           this.squashElement(btn, false);
           this.secondaryBurst(cx, cy, PALETTE.emeraldBright);

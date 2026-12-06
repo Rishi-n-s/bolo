@@ -215,6 +215,54 @@ export async function deleteMediaFromStorage(storagePath) {
   }
 }
 
+// Upload & compress a user's profile avatar to Supabase Storage (avatars/{uid}/...)
+export async function uploadProfileAvatar(file, uid) {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Supabase Storage is not configured yet.");
+  }
+  if (!file || !file.type || !file.type.startsWith("image/")) {
+    throw new Error("Please select an image file (PNG, JPG, WebP, etc.).");
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error("Profile image must be under 15 MB.");
+  }
+
+  const processed = await compressImageIfNeeded(file);
+  const baseUrl = SUPABASE_CONFIG.url.replace(/\/+$/, "");
+  const bucket = SUPABASE_CONFIG.bucketName;
+  const ext = (processed.name && processed.name.split(".").pop()) || "jpg";
+  const storagePath = `avatars/${uid}/avatar_${Date.now()}.${ext.replace(/[^a-zA-Z0-9]/g, "") || "jpg"}`;
+  const endpoint = `${baseUrl}/storage/v1/object/${bucket}/${storagePath}`;
+
+  const contentType = (processed.type || "image/jpeg").split(";")[0].trim();
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+      apikey: SUPABASE_CONFIG.anonKey,
+      "Content-Type": contentType,
+      "x-upsert": "true"
+    },
+    body: processed
+  });
+
+  if (!res.ok) {
+    let detail = res.statusText || "Upload failed";
+    try {
+      const parsed = await res.json();
+      detail = parsed.message || parsed.error || detail;
+    } catch {
+      // Ignore non-JSON error
+    }
+    throw new Error(`Avatar upload error (${res.status}): ${detail}`);
+  }
+
+  return {
+    photoURL: `${baseUrl}/storage/v1/object/public/${bucket}/${storagePath}`,
+    storagePath
+  };
+}
+
 // ============================================================================
 // VoiceRecorderController — MediaRecorder + Live Canvas Waveform Visualizer
 // ============================================================================

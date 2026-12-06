@@ -49,6 +49,7 @@ import {
   compressImageIfNeeded,
   startMediaUpload,
   deleteMediaFromStorage,
+  uploadProfileAvatar,
   VoiceRecorderController
 } from "./media-storage.js";
 import { WebRTCCallManager } from "./calls-webrtc.js";
@@ -89,11 +90,26 @@ const newChatPlusBtn = document.getElementById("new-chat-plus-btn");
 const chatFilterInput = document.getElementById("chat-filter-input");
 
 const socialSidebar = document.getElementById("social-sidebar");
+const selfAvatarBtn = document.getElementById("self-avatar-btn");
 const selfAvatar = document.getElementById("self-avatar");
 const selfNameEl = document.getElementById("self-name");
 const selfHandleEl = document.getElementById("self-handle");
 const copyHandleBtn = document.getElementById("copy-handle-btn");
 const signoutBtn = document.getElementById("signout-btn");
+
+const profileModal = document.getElementById("profile-modal");
+const closeProfileModalBtn = document.getElementById("close-profile-modal-btn");
+const profileAvatarPreview = document.getElementById("profile-avatar-preview");
+const profilePhotoInput = document.getElementById("profile-photo-input");
+const profileUploadBtn = document.getElementById("profile-upload-btn");
+const profileRemovePhotoBtn = document.getElementById("profile-remove-photo-btn");
+const profilePhotoStatus = document.getElementById("profile-photo-status");
+const profileForm = document.getElementById("profile-form");
+const profileNameInput = document.getElementById("profile-name-input");
+const profileHandleLabel = document.getElementById("profile-handle-label");
+const profileEmailLabel = document.getElementById("profile-email-label");
+const profileCancelBtn = document.getElementById("profile-cancel-btn");
+const profileSaveBtn = document.getElementById("profile-save-btn");
 
 const navChats = document.getElementById("nav-chats");
 const navRequests = document.getElementById("nav-requests");
@@ -599,21 +615,219 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
+const userProfilesCache = new Map();
+const pendingProfileFetches = new Set();
+
+function setAvatarContent(el, initials, photoURL) {
+  if (!el) return;
+  el.replaceChildren();
+  if (photoURL) {
+    const img = document.createElement("img");
+    img.src = photoURL;
+    img.alt = "Profile photo";
+    img.loading = "lazy";
+    el.appendChild(img);
+  } else {
+    el.textContent = initials || "--";
+  }
+}
+
+function cacheUserProfile(profile) {
+  if (profile && profile.uid) {
+    userProfilesCache.set(profile.uid, profile);
+  }
+}
+
+async function ensurePartnerProfileCached(uid) {
+  if (!uid || userProfilesCache.has(uid) || pendingProfileFetches.has(uid)) return;
+  pendingProfileFetches.add(uid);
+  try {
+    const snap = await getDoc(doc(db, "users", uid));
+    if (snap.exists()) {
+      const data = snap.data();
+      cacheUserProfile(data);
+      renderChatsList();
+      if (activePartner && activePartner.uid === uid) {
+        activePartner = { ...activePartner, ...data };
+        setAvatarContent(
+          partnerAvatar,
+          activePartner.initials || computeInitials(activePartner.displayName),
+          activePartner.photoURL
+        );
+        partnerNameEl.textContent = activePartner.displayName;
+      }
+    }
+  } catch {
+    // Ignore background profile fetch failures
+  } finally {
+    pendingProfileFetches.delete(uid);
+  }
+}
+
+function renderSelfIdentityUI() {
+  if (!myProfile) return;
+  const myInit = myProfile.initials || computeInitials(myProfile.displayName);
+  setAvatarContent(selfAvatar, myInit, myProfile.photoURL);
+  setAvatarContent(railSelfAvatar, myInit, myProfile.photoURL);
+  selfNameEl.textContent = myProfile.displayName;
+  selfHandleEl.textContent = `@${myProfile.handle}`;
+}
+
 function bootSignedInUser(user, profile) {
   currentUser = user;
   myProfile = profile;
+  cacheUserProfile(profile);
 
-  const myInit = profile.initials || computeInitials(profile.displayName);
-  selfAvatar.textContent = myInit;
-  if (railSelfAvatar) railSelfAvatar.textContent = myInit;
-  selfNameEl.textContent = profile.displayName;
-  selfHandleEl.textContent = `@${profile.handle}`;
+  renderSelfIdentityUI();
 
   authView.classList.add("hidden");
   chatView.classList.remove("hidden");
 
   subscribeToMyRooms();
   subscribeToFriendRequests();
+}
+
+function openProfileModal() {
+  if (!myProfile || !currentUser || !profileModal) return;
+  const myInit = myProfile.initials || computeInitials(myProfile.displayName);
+  setAvatarContent(profileAvatarPreview, myInit, myProfile.photoURL);
+  if (profileRemovePhotoBtn) {
+    profileRemovePhotoBtn.classList.toggle("hidden", !myProfile.photoURL);
+  }
+  if (profileNameInput) profileNameInput.value = myProfile.displayName || "";
+  if (profileHandleLabel) profileHandleLabel.textContent = `@${myProfile.handle}`;
+  if (profileEmailLabel) profileEmailLabel.textContent = currentUser.email || myProfile.emailLower || "";
+  if (profilePhotoStatus) {
+    profilePhotoStatus.textContent = "JPG, PNG, or WebP. Shown to your friends in chats & search.";
+  }
+  profileModal.classList.remove("hidden");
+}
+
+function closeProfileModal() {
+  if (profileModal) profileModal.classList.add("hidden");
+}
+
+if (selfAvatarBtn) selfAvatarBtn.addEventListener("click", openProfileModal);
+if (closeProfileModalBtn) closeProfileModalBtn.addEventListener("click", closeProfileModal);
+if (profileCancelBtn) profileCancelBtn.addEventListener("click", closeProfileModal);
+if (profileModal) {
+  profileModal.addEventListener("click", (e) => {
+    if (e.target === profileModal) closeProfileModal();
+  });
+}
+
+if (profileUploadBtn && profilePhotoInput) {
+  profileUploadBtn.addEventListener("click", () => profilePhotoInput.click());
+  profilePhotoInput.addEventListener("change", async () => {
+    const file = profilePhotoInput.files && profilePhotoInput.files[0];
+    profilePhotoInput.value = "";
+    if (!file || !currentUser || !myProfile) return;
+
+    profileUploadBtn.disabled = true;
+    profileUploadBtn.textContent = "Uploading…";
+    if (profilePhotoStatus) profilePhotoStatus.textContent = "Compressing and uploading photo…";
+
+    try {
+      const oldPath = myProfile.photoPath;
+      const { photoURL, storagePath } = await uploadProfileAvatar(file, currentUser.uid);
+
+      await updateDoc(doc(db, "users", currentUser.uid), {
+        photoURL,
+        photoPath: storagePath
+      });
+      await updateProfile(currentUser, { photoURL }).catch(() => {});
+
+      if (oldPath && oldPath !== storagePath) {
+        deleteMediaFromStorage(oldPath).catch(() => {});
+      }
+
+      myProfile = { ...myProfile, photoURL, photoPath: storagePath };
+      cacheUserProfile(myProfile);
+      renderSelfIdentityUI();
+      setAvatarContent(
+        profileAvatarPreview,
+        myProfile.initials || computeInitials(myProfile.displayName),
+        photoURL
+      );
+      if (profileRemovePhotoBtn) profileRemovePhotoBtn.classList.remove("hidden");
+      if (profilePhotoStatus) profilePhotoStatus.textContent = "Profile photo updated!";
+      showToast("Profile photo updated!");
+    } catch (err) {
+      console.error("Avatar upload failed:", err);
+      if (profilePhotoStatus) profilePhotoStatus.textContent = err.message || "Upload failed.";
+      showToast(err.message || "Could not upload profile photo.", "error");
+    } finally {
+      profileUploadBtn.disabled = false;
+      profileUploadBtn.textContent = "Upload Photo";
+    }
+  });
+}
+
+if (profileRemovePhotoBtn) {
+  profileRemovePhotoBtn.addEventListener("click", async () => {
+    if (!currentUser || !myProfile || !myProfile.photoURL) return;
+    profileRemovePhotoBtn.disabled = true;
+    try {
+      const oldPath = myProfile.photoPath;
+      await updateDoc(doc(db, "users", currentUser.uid), {
+        photoURL: "",
+        photoPath: ""
+      });
+      await updateProfile(currentUser, { photoURL: "" }).catch(() => {});
+      if (oldPath) deleteMediaFromStorage(oldPath).catch(() => {});
+
+      myProfile = { ...myProfile, photoURL: "", photoPath: "" };
+      cacheUserProfile(myProfile);
+      renderSelfIdentityUI();
+      setAvatarContent(
+        profileAvatarPreview,
+        myProfile.initials || computeInitials(myProfile.displayName),
+        ""
+      );
+      profileRemovePhotoBtn.classList.add("hidden");
+      showToast("Profile photo removed.");
+    } catch (err) {
+      console.error("Remove avatar failed:", err);
+      showToast("Could not remove profile photo.", "error");
+    } finally {
+      profileRemovePhotoBtn.disabled = false;
+    }
+  });
+}
+
+if (profileForm) {
+  profileForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentUser || !myProfile) return;
+    const nextName = (profileNameInput.value || "").trim().slice(0, 40);
+    if (!nextName) {
+      showToast("Display name cannot be empty.", "error");
+      return;
+    }
+
+    profileSaveBtn.disabled = true;
+    profileSaveBtn.textContent = "Saving…";
+    try {
+      const nextInitials = computeInitials(nextName);
+      await updateDoc(doc(db, "users", currentUser.uid), {
+        displayName: nextName,
+        initials: nextInitials
+      });
+      await updateProfile(currentUser, { displayName: nextName }).catch(() => {});
+
+      myProfile = { ...myProfile, displayName: nextName, initials: nextInitials };
+      cacheUserProfile(myProfile);
+      renderSelfIdentityUI();
+      closeProfileModal();
+      showToast("Profile saved!");
+    } catch (err) {
+      console.error("Profile save failed:", err);
+      showToast("Could not save profile.", "error");
+    } finally {
+      profileSaveBtn.disabled = false;
+      profileSaveBtn.textContent = "Save Profile";
+    }
+  });
 }
 
 async function copyOwnHandle() {
@@ -627,7 +841,7 @@ async function copyOwnHandle() {
 }
 
 copyHandleBtn.addEventListener("click", copyOwnHandle);
-if (railCopyHandleBtn) railCopyHandleBtn.addEventListener("click", copyOwnHandle);
+if (railCopyHandleBtn) railCopyHandleBtn.addEventListener("click", openProfileModal);
 
 signoutBtn.addEventListener("click", async () => {
   stopActiveAudioPlayback();
@@ -715,8 +929,11 @@ async function loadAvailableUsers(force = false) {
     const users = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data();
-      if (data && data.uid && data.uid !== currentUser.uid) {
-        users.push(data);
+      if (data && data.uid) {
+        cacheUserProfile(data);
+        if (data.uid !== currentUser.uid) {
+          users.push(data);
+        }
       }
     });
     users.sort((a, b) =>
@@ -856,7 +1073,11 @@ function buildSearchResultCard(target) {
 
   const avatar = document.createElement("div");
   avatar.className = "avatar-badge";
-  avatar.textContent = target.initials || computeInitials(target.displayName);
+  setAvatarContent(
+    avatar,
+    target.initials || computeInitials(target.displayName),
+    target.photoURL
+  );
 
   const info = document.createElement("div");
   info.className = "friend-card-info";
@@ -1165,12 +1386,17 @@ function getPartnerFromRoom(roomData) {
   if (!roomData || !currentUser) return { displayName: "Friend", handle: "friend", initials: "FR" };
   const profiles = roomData.participantProfiles || {};
   const partnerUid = (roomData.participants || []).find((id) => id !== currentUser.uid);
-  return (partnerUid && profiles[partnerUid]) || {
+  const base = (partnerUid && profiles[partnerUid]) || {
     uid: partnerUid,
     displayName: "Friend",
     handle: "friend",
     initials: "FR"
   };
+  const cached = partnerUid ? userProfilesCache.get(partnerUid) : null;
+  if (partnerUid && !cached) {
+    ensurePartnerProfileCached(partnerUid);
+  }
+  return cached ? { ...base, ...cached } : base;
 }
 
 function renderChatsList() {
@@ -1203,7 +1429,11 @@ function renderChatsList() {
 
     const av = document.createElement("div");
     av.className = "avatar-badge";
-    av.textContent = partner.initials || computeInitials(partner.displayName);
+    setAvatarContent(
+      av,
+      partner.initials || computeInitials(partner.displayName),
+      partner.photoURL
+    );
 
     const info = document.createElement("div");
     info.className = "friend-card-info";
@@ -1268,7 +1498,11 @@ async function openRoom(roomId) {
   activePartner = getPartnerFromRoom(roomData);
   renderChatsList();
 
-  partnerAvatar.textContent = activePartner.initials || computeInitials(activePartner.displayName);
+  setAvatarContent(
+    partnerAvatar,
+    activePartner.initials || computeInitials(activePartner.displayName),
+    activePartner.photoURL
+  );
   partnerNameEl.textContent = activePartner.displayName;
   partnerHandleEl.textContent = `@${activePartner.handle}`;
 

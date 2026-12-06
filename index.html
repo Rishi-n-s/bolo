@@ -163,7 +163,7 @@
       </div>
 
       <div class="rail-bottom-icons">
-        <button type="button" id="rail-copy-handle-btn" class="rail-avatar-btn" title="Copy your @username">
+        <button type="button" id="rail-copy-handle-btn" class="rail-avatar-btn" title="Open Profile &amp; Photo" aria-label="Open Profile">
           <div id="rail-self-avatar" class="avatar-badge accent sm">--</div>
         </button>
       </div>
@@ -173,7 +173,15 @@
     <aside id="social-sidebar" class="social-sidebar" aria-label="Friends and requests">
       <div class="self-bar">
         <div class="self-identity">
-          <div id="self-avatar" class="avatar-badge accent">--</div>
+          <button type="button" id="self-avatar-btn" class="self-avatar-btn" title="Edit profile &amp; upload photo" aria-label="Edit profile">
+            <div id="self-avatar" class="avatar-badge accent">--</div>
+            <span class="avatar-cam-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+            </span>
+          </button>
           <div class="self-meta">
             <strong id="self-name" class="self-name">Bolo</strong>
             <button type="button" id="copy-handle-btn" class="handle-copy-btn" title="Click to copy your @username">
@@ -882,6 +890,48 @@
         <sakuga-button id="cancel-delete-btn" variant="secondary" class="sk-compact-btn">Keep</sakuga-button>
         <button type="button" id="confirm-delete-btn" class="danger-btn">Remove for both</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- 10. PROFILE & PHOTO UPLOAD MODAL                                     -->
+  <!-- ==================================================================== -->
+  <div id="profile-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal-card profile-modal-card">
+      <div class="modal-header">
+        <h3 id="profile-modal-title" class="modal-title">Your Profile</h3>
+        <button type="button" id="close-profile-modal-btn" class="icon-btn" aria-label="Close Profile">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="profile-avatar-wrap">
+        <div id="profile-avatar-preview" class="avatar-badge accent profile-avatar-lg">--</div>
+        <input id="profile-photo-input" type="file" accept="image/*" class="hidden" />
+        <div class="profile-photo-actions">
+          <button type="button" id="profile-upload-btn" class="send-btn">Upload Photo</button>
+          <button type="button" id="profile-remove-photo-btn" class="ghost-btn hidden">Remove</button>
+        </div>
+        <span id="profile-photo-status" class="field-hint">JPG, PNG, or WebP. Shown to your friends in chats &amp; search.</span>
+      </div>
+
+      <form id="profile-form" class="poll-form">
+        <div class="field-group">
+          <label for="profile-name-input">Display name</label>
+          <input id="profile-name-input" type="text" maxlength="40" required />
+        </div>
+        <div class="profile-readonly-row">
+          <span id="profile-handle-label" class="mono-meta">@user</span>
+          <span id="profile-email-label" class="mono-meta"></span>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="profile-cancel-btn" class="ghost-btn">Cancel</button>
+          <button type="submit" id="profile-save-btn" class="send-btn">Save Profile</button>
+        </div>
+      </form>
     </div>
   </div>
 

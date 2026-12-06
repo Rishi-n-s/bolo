@@ -2,7 +2,7 @@
 // sw.js — Bolo Service Worker (Fast Stale-While-Revalidate PWA Shell)
 // ============================================================================
 
-const CACHE_NAME = "bolo-shell-v24";
+const CACHE_NAME = "bolo-shell-v25";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

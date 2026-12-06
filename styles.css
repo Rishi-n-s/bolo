@@ -837,7 +837,8 @@ a:focus-visible {
    3. CONVERSATION STAGE & MESSAGES
    ============================================================================ */
 .chat-stage {
-  height: 100dvh;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -864,7 +865,8 @@ a:focus-visible {
 }
 
 .active-chat-wrap {
-  height: 100dvh;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1124,6 +1126,12 @@ a:focus-visible {
     height: 38px;
     padding: 0 10px;
     font-size: 0.72rem;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }
 
@@ -2040,8 +2048,11 @@ a:focus-visible {
   border: 1px solid var(--border-subtle);
   background: var(--bg-input);
   color: var(--text-primary);
-  font-size: 0.94rem;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.4;
+  touch-action: manipulation;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .composer-input-wrap textarea:focus {
@@ -2792,6 +2803,22 @@ a:focus-visible {
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.75rem;
+}
+
+.sakuga-toast-host {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 90;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .sakuga-toast-host {
+    left: 12px;
+    top: calc(64px + var(--safe-top));
+    bottom: auto;
+  }
 }
 
 .toast-stack {

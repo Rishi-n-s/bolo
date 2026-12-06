@@ -1,7 +1,7 @@
 // ============================================================================
-// sakuga-fx.js — On-Demand Sakuga VFX Engine (0% Idle CPU, No Global Listeners)
-// Renders anime bursts, speed lines, lightning arcs, and shockwaves ONLY when
-// explicitly triggered (e.g. Hand Gestures in calls), then stops RAF cleanly.
+// sakuga-fx.js — Bolo Sakuga VFX Engine (0% Idle CPU, Lag-Free Mobile Safe)
+// Renders squash-and-stretch springs, impact bursts, speed lines, lightning,
+// emoji showers, and message pops — skips per-keystroke dust for smooth typing.
 // ============================================================================
 
 const REDUCED_MOTION =
@@ -14,6 +14,7 @@ const PALETTE = {
   emeraldBright: "#25d366",
   emeraldGlow: "#53bdeb",
   slateLight: "#e9edef",
+  crimson: "#f15c6d",
   amber: "#fbbf24"
 };
 
@@ -24,6 +25,10 @@ class SakugaVFXEngine {
     this.particles = [];
     this.rafId = null;
     this.lastTime = 0;
+
+    if (!REDUCED_MOTION && typeof document !== "undefined") {
+      this.bindGlobalDelegation();
+    }
   }
 
   ensureCanvas() {
@@ -127,6 +132,22 @@ class SakugaVFXEngine {
       ctx.lineTo(-len * 0.5, halfW);
       ctx.closePath();
       ctx.fill();
+    } else if (p.kind === "crystal") {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      p.rot += p.vRot * dt;
+      const s = p.size * (1 - t * 0.5);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s * 0.65, 0);
+      ctx.lineTo(0, s);
+      ctx.lineTo(-s * 0.65, 0);
+      ctx.closePath();
+      ctx.fill();
     } else if (p.kind === "slash") {
       const startAngle = p.baseAngle - Math.PI * 0.35;
       const endAngle = startAngle + Math.PI * 0.75 * easeOut;
@@ -138,14 +159,14 @@ class SakugaVFXEngine {
       ctx.stroke();
     } else if (p.kind === "sfx") {
       p.y += p.vy * dt;
-      const scale = t < 0.2 ? 0.6 + (t / 0.2) * 0.65 : 1.25 - (t - 0.2) * 0.2;
+      const scale = t < 0.2 ? 0.6 + (t / 0.2) * 0.6 : 1.2 - (t - 0.2) * 0.2;
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
       ctx.scale(scale, scale);
-      ctx.font = "800 16px 'JetBrains Mono', monospace";
+      ctx.font = "800 14px 'JetBrains Mono', monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3.5;
       ctx.strokeStyle = "#0b0f14";
       ctx.strokeText(p.label, 0, 0);
       ctx.fillStyle = p.color;
@@ -173,9 +194,44 @@ class SakugaVFXEngine {
         else ctx.lineTo(pt.x, pt.y);
       });
       ctx.stroke();
+    } else if (p.kind === "emoji") {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      p.rot += p.vRot * dt;
+      const sc = t < 0.15 ? 0.5 + (t / 0.15) * 0.7 : 1.2 - t * 0.35;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(sc, sc);
+      ctx.font = `${p.size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.emoji, 0, 0);
     }
 
     ctx.restore();
+  }
+
+  squashElement(el, heavy = false) {
+    if (REDUCED_MOTION || !el || !el.animate) return;
+    const keyframes = heavy
+      ? [
+          { transform: "scale(1, 1)" },
+          { transform: "scale(1.12, 0.84)" },
+          { transform: "scale(0.94, 1.08)" },
+          { transform: "scale(1, 1)" }
+        ]
+      : [
+          { transform: "scale(1, 1)" },
+          { transform: "scale(1.07, 0.9)" },
+          { transform: "scale(0.97, 1.04)" },
+          { transform: "scale(1, 1)" }
+        ];
+
+    el.animate(keyframes, {
+      duration: heavy ? 300 : 220,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+    });
   }
 
   primaryBurst(x, y, label = "BOOM!", color = PALETTE.emeraldBright) {
@@ -184,40 +240,72 @@ class SakugaVFXEngine {
       kind: "ring",
       x,
       y,
-      rStart: 10,
-      rEnd: 68,
-      lineWidth: 3.5,
+      rStart: 8,
+      rEnd: 56,
+      lineWidth: 3.2,
       color,
       life: 0,
-      maxLife: 0.36
+      maxLife: 0.34
     });
-    for (let i = 0; i < 8; i++) {
-      const angle = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.25;
-      const speed = 180 + Math.random() * 120;
+    for (let i = 0; i < 7; i++) {
+      const angle = (Math.PI * 2 * i) / 7 + (Math.random() - 0.5) * 0.25;
+      const speed = 165 + Math.random() * 115;
       this.particles.push({
         kind: "wedge",
         x,
         y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        len: 16 + Math.random() * 8,
-        width: 4.5,
+        len: 14 + Math.random() * 8,
+        width: 4.2,
         color: i % 2 === 0 ? color : PALETTE.slateLight,
         life: 0,
-        maxLife: 0.34
+        maxLife: 0.32
       });
     }
     if (label) {
       this.particles.push({
         kind: "sfx",
         x,
-        y: y - 24,
-        vy: -36,
+        y: y - 22,
+        vy: -34,
         rot: (Math.random() - 0.5) * 0.2,
         label,
         color,
         life: 0,
-        maxLife: 0.52
+        maxLife: 0.48
+      });
+    }
+    this.startLoop();
+  }
+
+  secondaryBurst(x, y, color = PALETTE.emeraldBright) {
+    if (REDUCED_MOTION) return;
+    this.particles.push({
+      kind: "ring",
+      x,
+      y,
+      rStart: 5,
+      rEnd: 30,
+      lineWidth: 2,
+      color,
+      life: 0,
+      maxLife: 0.24
+    });
+    for (let i = 0; i < 4; i++) {
+      const angle = (Math.PI * 2 * i) / 4 + Math.random() * 0.5;
+      const speed = 95 + Math.random() * 70;
+      this.particles.push({
+        kind: "wedge",
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        len: 10,
+        width: 3,
+        color,
+        life: 0,
+        maxLife: 0.22
       });
     }
     this.startLoop();
@@ -229,19 +317,19 @@ class SakugaVFXEngine {
       kind: "slash",
       x,
       y,
-      r: 36,
+      r: 34,
       baseAngle: -Math.PI * 0.25,
-      lineWidth: 4,
+      lineWidth: 3.8,
       color: PALETTE.emeraldBright,
       life: 0,
-      maxLife: 0.32
+      maxLife: 0.3
     });
     this.startLoop();
   }
 
   speedLinesFlash(color = PALETTE.emeraldBright) {
     if (REDUCED_MOTION) return;
-    const count = 20;
+    const count = 18;
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.08;
       this.particles.push({
@@ -264,7 +352,7 @@ class SakugaVFXEngine {
       let cx = x;
       let cy = y;
       for (let s = 1; s <= 5; s++) {
-        const step = 14 + Math.random() * 14;
+        const step = 13 + Math.random() * 13;
         const jitter = (Math.random() - 0.5) * 0.85;
         cx += Math.cos(baseAngle + jitter) * step;
         cy += Math.sin(baseAngle + jitter) * step;
@@ -273,13 +361,45 @@ class SakugaVFXEngine {
       this.particles.push({
         kind: "lightning",
         points,
-        lineWidth: 2.5,
+        lineWidth: 2.4,
         color: b % 2 === 0 ? color : PALETTE.emeraldBright,
         life: 0,
-        maxLife: 0.26
+        maxLife: 0.25
       });
     }
     this.startLoop();
+  }
+
+  floatingEmojiBurst(emoji = "✨", x, y) {
+    if (REDUCED_MOTION) return;
+    for (let i = 0; i < 5; i++) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+      const speed = 130 + Math.random() * 120;
+      this.particles.push({
+        kind: "emoji",
+        emoji,
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        rot: (Math.random() - 0.5) * 0.4,
+        vRot: (Math.random() - 0.5) * 5,
+        size: 16 + Math.floor(Math.random() * 6),
+        life: 0,
+        maxLife: 0.62
+      });
+    }
+    this.secondaryBurst(x, y, PALETTE.amber);
+  }
+
+  messagePopBurst(el, isOwn = true) {
+    if (REDUCED_MOTION || !el) return;
+    this.squashElement(el, false);
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const x = isOwn ? rect.right - 14 : rect.left + 14;
+    const y = rect.top + 14;
+    this.ambientAuraPulse(x, y, isOwn ? PALETTE.emeraldBright : PALETTE.emeraldGlow);
   }
 
   ambientAuraPulse(x, y, color = PALETTE.emeraldBright) {
@@ -289,25 +409,79 @@ class SakugaVFXEngine {
         kind: "ring",
         x,
         y,
-        rStart: 8 + i * 10,
-        rEnd: 46 + i * 20,
-        lineWidth: 2.4 - i * 0.6,
+        rStart: 6 + i * 8,
+        rEnd: 34 + i * 16,
+        lineWidth: 2.2 - i * 0.6,
         color,
         life: 0,
-        maxLife: 0.34 + i * 0.08
+        maxLife: 0.32 + i * 0.08
       });
     }
     this.startLoop();
   }
 
-  // No-ops for chat UI so regular typing/clicking stays 0-CPU
-  squashElement() {}
-  secondaryBurst() {}
   typingDust() {}
   sliderTrail() {}
   progressSpark() {}
-  floatingEmojiBurst() {}
-  messagePopBurst() {}
+
+  bindGlobalDelegation() {
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (!e.target || typeof e.target.closest !== "function") return;
+        const btn = e.target.closest(
+          "button, .starter-chip, .reaction-btn, .sidebar-tab"
+        );
+        if (!btn || btn.disabled) return;
+
+        const rect = btn.getBoundingClientRect();
+        const cx = e.clientX || rect.left + rect.width / 2;
+        const cy = e.clientY || rect.top + rect.height / 2;
+
+        if (
+          btn.classList.contains("danger-btn") ||
+          btn.classList.contains("hangup") ||
+          btn.classList.contains("decline") ||
+          btn.classList.contains("call-hangup-pill")
+        ) {
+          this.squashElement(btn, true);
+          this.primaryBurst(cx, cy, "END!", PALETTE.crimson);
+        } else if (
+          btn.classList.contains("send-btn") ||
+          btn.classList.contains("accept") ||
+          btn.classList.contains("jump-pill")
+        ) {
+          this.squashElement(btn, true);
+          const lbl =
+            btn.id === "send-btn"
+              ? "SEND!"
+              : btn.classList.contains("accept")
+              ? "OK!"
+              : "GO!";
+          this.primaryBurst(cx, cy, lbl, PALETTE.emeraldBright);
+        } else if (btn.classList.contains("poll-vote-btn")) {
+          this.squashElement(btn, false);
+          this.slashCheckBurst(cx, cy);
+        } else if (btn.classList.contains("reaction-btn")) {
+          this.squashElement(btn, true);
+          const emoji = (btn.dataset.emoji || "✨").trim();
+          this.floatingEmojiBurst(emoji, cx, cy);
+        } else if (
+          btn.id === "header-watch-btn" ||
+          btn.id === "call-watch-btn" ||
+          btn.id === "start-video-call-btn"
+        ) {
+          this.squashElement(btn, true);
+          this.speedLinesFlash(PALETTE.emeraldGlow);
+          this.lightningArcBurst(cx, cy, PALETTE.emeraldGlow);
+        } else if (btn.classList.contains("sidebar-tab")) {
+          this.squashElement(btn, false);
+          this.secondaryBurst(cx, cy, PALETTE.emeraldBright);
+        }
+      },
+      { passive: true }
+    );
+  }
 }
 
 export const sakugaFX = new SakugaVFXEngine();

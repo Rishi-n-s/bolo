@@ -28,6 +28,7 @@ class SakugaToast extends fx.Base {
     if (!this.toast) return; this.msg.textContent = text ?? this.getAttribute('message') ?? 'Saved successfully!';
     this.toast.classList.add('on'); this.sx.x = -280; this.sx.v = 1000; this.sx.to = 0; this.ss.x = 1; this.ss.to = 1; this.ss.k = 420; this.state = 1;
     if (fx.calm) { this.sx.x = 0; this.sx.v = 0; }
+    fx.wake?.(4500);
   }
   hide() { if (!this.open) return; this.state = 3; this.ss.to = 0; this.ss.k = 500; const c = at(this.toast); puff(c.x, c.y, { size: 9, n: 4, life: 0.5 }); }
   frame(dt) {

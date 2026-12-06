@@ -2,7 +2,7 @@
 // sw.js — Bolo Service Worker (Fresh Network-First Shell + Offline Cache)
 // ============================================================================
 
-const CACHE_NAME = "bolo-shell-v26";
+const CACHE_NAME = "bolo-shell-v27";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

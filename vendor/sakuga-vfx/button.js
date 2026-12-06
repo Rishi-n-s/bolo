@@ -35,7 +35,7 @@ class SakugaButton extends fx.Base {
       this.sq = squashy(b, { low: 0.72, wide: 0.3 });
       b.addEventListener('click', () => { this.sq.s.x = Math.min(this.sq.s.x, 0.8); this.sq.s.v += 4; const c = at(b, 1, 0); ticks(c.x - 8, c.y - 4, { dir: -1.05, n: 3, r: 5, len: 17, fan: 0.36, life: 0.5 }); });
     } else {
-      this.sq = squashy(b, { low: 0.5, wide: 0.24 }); this.back = fx.calm ? null : this.backLayer();
+      this.sq = squashy(b, { low: 0.5, wide: 0.24 }); this.back = this.backLayer();
       b.addEventListener('pointerdown', () => { if (b.disabled) return; const c = at(b); ticks(c.x, c.y - c.h / 2 - 6, { dir: -Math.PI / 2, n: 3, r: 4, len: 14, fan: 0.5 }); wob(c.x - c.w / 2 - 6, c.y, { dir: -1, r: 10, life: 0.3 }); wob(c.x + c.w / 2 + 6, c.y, { dir: 1, r: 10, life: 0.3 }); lines(c.x, c.y + c.h / 2 + 10, { n: 3, dir: 0, len: 16, spread: 0.1, life: 0.25 }); });
       b.addEventListener('click', () => this.impact());
     }
@@ -92,7 +92,7 @@ canvas.sakuga-fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:
 document.head.append(Object.assign(document.createElement('style'), { textContent: pageCss }));
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-let calm = true; reduce.addEventListener?.('change', () => { calm = true; });
+let calm = reduce.matches; reduce.addEventListener?.('change', (e) => { calm = e.matches; });
 
 // ───────── layers ─────────
 // The front layer is one fixed canvas over the whole page. A component can also have a back layer: a canvas inside it, behind the control.
@@ -104,10 +104,10 @@ function ensureFront() {
   front.c = Object.assign(document.createElement('canvas'), { className: 'sakuga-fx' }); front.c.setAttribute('aria-hidden', 'true');
   document.body.append(front.c); front.g = front.c.getContext('2d'); size();
 }
-function size() { dpr = Math.min(2.5, devicePixelRatio || 1); if (front.c) { front.c.width = innerWidth * dpr; front.c.height = innerHeight * dpr; } }
+function size() { dpr = Math.min(1.5, devicePixelRatio || 1); if (front.c) { front.c.width = innerWidth * dpr; front.c.height = innerHeight * dpr; } }
 addEventListener('resize', size);
 function backLayer(canvas) { const L = { c: canvas, g: canvas.getContext('2d'), live: [], dirty: false }; layers.push(L); return L; }
-const add = (life, draw, L) => { const p = { t: 0, life, draw }; if (!calm) { L = L || front; if (L === front) ensureFront(); L.live.push(p); start(); } return p; };
+const add = (life, draw, L) => { const p = { t: 0, life, draw }; if (!calm) { L = L || front; if (L === front) ensureFront(); L.live.push(p); wake(3800); } return p; };
 // an effect with no end: it draws every frame until its handle is marked dead. layer puts it on a component's back layer.
 const persist = (draw, layer) => add(Infinity, draw, layer);
 function tick(dt) {
@@ -131,12 +131,13 @@ function tick(dt) {
 // One loop for every component. later() runs on this clock, not on setTimeout, so a film can step it a frame at a time.
 let now = 0, last = 0, running = false, idleUntil = 0;
 const frames = new Set(), timers = [];
-const wake = () => { idleUntil = performance.now() + 700; start(); };
+const wake = (dur = 1200) => { idleUntil = Math.max(idleUntil, performance.now() + dur); start(); };
 if (typeof document !== 'undefined') {
-  document.addEventListener('pointerdown', wake, { passive: true });
-  document.addEventListener('click', wake, { passive: true });
+  document.addEventListener('pointerdown', () => wake(1200), { passive: true });
+  document.addEventListener('click', () => wake(1600), { passive: true });
+  document.addEventListener('input', () => wake(900), { passive: true });
 }
-const later = (ms, f) => { timers.push({ at: now + ms / 1000, f }); wake(); };
+const later = (ms, f) => { timers.push({ at: now + ms / 1000, f }); wake(ms + 1000); };
 function advance(dt) {
   now += dt;
   const due = timers.filter((q) => q.at <= now).sort((a, b) => a.at - b.at); if (due.length) for (const q of due) timers.splice(timers.indexOf(q), 1);
@@ -324,7 +325,7 @@ const api = window.SakugaFX = {
   version: 1, paused: false,
   get P() { return P; }, get calm() { return calm; }, get now() { return now; },
   TAU, clamp, lerp, rnd, Spring,
-  advance, later, persist, blob, shape, get g() { return g; },
+  advance, later, wake, persist, blob, shape, get g() { return g; },
   puff, burst, shards, ring, splash, slash, lines, ticks, donut, wob, kira, sfx, hollow, dotted,
   at, esc, squashy, Base, define,
   // the lettering as data: words[name] is [width, height, SVG path], and paint(name, { col, edge, dots }) returns the finished word on a canvas

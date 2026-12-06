@@ -1263,7 +1263,6 @@ export class WebRTCCallManager {
     this.micLabel.textContent = "Mute";
     this.reconnectBanner.classList.add("hidden");
     this.statsPanel.classList.add("hidden");
-    if (window.SakugaFX) window.SakugaFX.paused = true;
     this.callOverlay.classList.remove("hidden");
   }
 
@@ -1463,7 +1462,6 @@ export class WebRTCCallManager {
       this.cvAutoFrameBtn.classList.remove("active");
       this.cvAutoFrameBtn.textContent = "Off";
     }
-    if (window.SakugaFX) window.SakugaFX.paused = false;
     if (this.localStream) {
       this.localStream.getTracks().forEach((t) => t.stop());
       this.localStream = null;
